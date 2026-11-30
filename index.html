@@ -326,13 +326,14 @@ body.rol-aprobador .solo-aprobador{display:inline-block;}
 
   <div class="card">
     <h3>Informe de viajes para el cliente (Excel con membrete)</h3>
-    <p class="hint" style="margin:0 0 8px;">Genera la relación de viajes del periodo que indiques, lista para enviar al cliente y pedirle el Batch correspondiente. No incluye valores de conductores.</p>
+    <p class="hint" style="margin:0 0 8px;">Genera la relación de viajes del periodo que indiques, lista para enviar al cliente y pedirle el Batch correspondiente. Incluye, en una sección aparte, los viajes de quincenas o periodos anteriores que quedaron pendientes de batch. No incluye valores ni precios.</p>
     <div class="grid3">
       <div class="field"><label for="infDesde">Desde</label><input type="date" id="infDesde"></div>
       <div class="field"><label for="infHasta">Hasta</label><input type="date" id="infHasta"></div>
       <div class="field"><label for="infCliente">Cliente</label><input type="text" id="infCliente" value="Cementos Argos S.A."></div>
     </div>
     <div class="field"><label style="display:flex;gap:8px;align-items:center;font-weight:400;"><input type="checkbox" id="infSoloBatch" checked> Solo viajes de rutas que generan Batch (Cementos Argos)</label></div>
+    <div class="field"><label style="display:flex;gap:8px;align-items:center;font-weight:400;"><input type="checkbox" id="infIncPend" checked> Incluir viajes pendientes de batch de quincenas o periodos anteriores</label></div>
     <div class="btn-row"><button class="btn gold" onclick="exportarInformeCliente()">⬇ Descargar informe para el cliente (Excel)</button></div>
     <div id="infMsg"></div>
   </div>
@@ -3935,14 +3936,29 @@ init();
   var a=document.getElementById("infDesde"), b=document.getElementById("infHasta");
   if(a) a.value=y+"-"+m+"-01"; if(b) b.value=nowDateStr(); })();
 function infMsg(t,c){ document.getElementById("infMsg").innerHTML='<div class="callout '+(c||"warn")+'">'+t+'</div>'; }
+/* Viajes de rutas con Batch anteriores a «desde» cuyas remisiones aún no aparecen en ningún Batch guardado (misma regla de «Remisiones pendientes de batch»). */
+function infPendientesAnteriores(d){
+  concReconstruir();
+  var out=[];
+  DB.viajes.forEach(function(v){
+    if(v.fecha>=d || v.fecha<CONC_INICIO_ALERTAS || !concRutaTieneBatch(v.rutaCodigo)) return;
+    var partes=concPartesViaje(v);
+    var faltan=partes.filter(function(p){ return !(CONC && CONC.porRem[p.k] && CONC.porRem[p.k].length); });
+    if(partes.length && !faltan.length) return; /* ya tiene batch */
+    out.push({v:v, faltan:faltan, sinrem:!partes.length});
+  });
+  return out.sort(function(a,b){ return (a.v.fecha+(a.v.hora||"")).localeCompare(b.v.fecha+(b.v.hora||"")); });
+}
 async function exportarInformeCliente(){
   var d=document.getElementById("infDesde").value, h=document.getElementById("infHasta").value;
   var cliente=document.getElementById("infCliente").value.trim(), solo=document.getElementById("infSoloBatch").checked;
+  var incPend=document.getElementById("infIncPend").checked;
   if(!d||!h||d>h){ infMsg("Indica un periodo válido (desde ≤ hasta)."); return; }
   if(typeof ExcelJS==="undefined"){ infMsg("No se pudo cargar la librería de Excel. Verifica tu conexión a internet e intenta de nuevo."); return; }
   var lista=DB.viajes.filter(function(v){ return v.fecha>=d && v.fecha<=h && (!solo || concRutaTieneBatch(v.rutaCodigo)); })
     .sort(function(a,b){ return (a.fecha+(a.hora||"")).localeCompare(b.fecha+(b.hora||"")); });
-  if(!lista.length){ infMsg("No hay viajes en ese periodo con los filtros elegidos."); return; }
+  var pend=incPend ? infPendientesAnteriores(d) : [];
+  if(!lista.length && !pend.length){ infMsg("No hay viajes en ese periodo ni pendientes de periodos anteriores con los filtros elegidos."); return; }
   var NAVY="FF002E42", NAVY2="FF0B4258", GOLD="FFCE8813", CREAM="FFFAF7EF", LINE="FFD8D2C1";
   var wb=new ExcelJS.Workbook(); wb.creator="Transporte IGC S.A.S.";
   var ws=wb.addWorksheet("Relación de viajes",{views:[{showGridLines:false}],pageSetup:{orientation:"landscape",paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0}});
@@ -3959,36 +3975,57 @@ async function exportarInformeCliente(){
   ws.mergeCells("C2:I2"); ws.getCell("C2").value="Tu carga segura · transporteigcsas@gmail.com"; ws.getCell("C2").font={size:11,italic:true,color:{argb:"FFE8A93A"}};
   ws.mergeCells("C3:I3"); ws.getCell("C3").value="RELACIÓN DE VIAJES PARA CONCILIACIÓN DE BATCH"; ws.getCell("C3").font={size:14,bold:true,color:{argb:"FFFFFFFF"}};
   var fd=function(x){ return x.slice(8,10)+"/"+x.slice(5,7)+"/"+x.slice(0,4); };
-  ws.mergeCells("C4:I4"); ws.getCell("C4").value="Periodo: "+fd(d)+" al "+fd(h)+"   ·   Generado: "+fd(nowDateStr()); ws.getCell("C4").font={size:11,color:{argb:"FFFFFFFF"}};
+  ws.mergeCells("C4:I4"); ws.getCell("C4").value="Periodo: "+fd(d)+" al "+fd(h)+(pend.length?" (incluye pendientes de periodos anteriores)":"")+"   ·   Generado: "+fd(nowDateStr()); ws.getCell("C4").font={size:11,color:{argb:"FFFFFFFF"}};
   ws.mergeCells("A7:I7"); ws.getCell("A7").value="Cliente: "+(cliente||"—"); ws.getCell("A7").font={size:12,bold:true,color:{argb:NAVY}}; ws.getRow(7).height=22; ws.getCell("A7").alignment={vertical:"middle"};
   var HR=8, heads=["N.º","Fecha","Hora","Vehículo","Conductor","Ruta","Remisión proveedor","Viajes","Batch (cliente)"];
   var hr=ws.getRow(HR); hr.height=26;
-  heads.forEach(function(t,i){ var c=hr.getCell(i+1); c.value=t; c.font={bold:true,color:{argb:"FFFFFFFF"},size:11}; c.fill={type:"pattern",pattern:"solid",fgColor:{argb:NAVY2}}; c.alignment={horizontal:"center",vertical:"middle",wrapText:true}; c.border={top:{style:"thin",color:{argb:LINE}},bottom:{style:"thin",color:{argb:LINE}},left:{style:"thin",color:{argb:LINE}},right:{style:"thin",color:{argb:LINE}}}; });
-  var tot=0;
-  lista.forEach(function(v,i){
-    var co=conductorById(v.conductorId), ru=rutaByCodigo(v.rutaCodigo), row=ws.getRow(HR+1+i), cant=Number(v.cantidad)||1; tot+=cant;
+  var brd={top:{style:"thin",color:{argb:LINE}},bottom:{style:"thin",color:{argb:LINE}},left:{style:"thin",color:{argb:LINE}},right:{style:"thin",color:{argb:LINE}}};
+  heads.forEach(function(t,i){ var c=hr.getCell(i+1); c.value=t; c.font={bold:true,color:{argb:"FFFFFFFF"},size:11}; c.fill={type:"pattern",pattern:"solid",fgColor:{argb:NAVY2}}; c.alignment={horizontal:"center",vertical:"middle",wrapText:true}; c.border=brd; });
+  var cur=HR+1;
+  function pintaFila(i,v,remTxt){
+    var co=conductorById(v.conductorId), ru=rutaByCodigo(v.rutaCodigo), row=ws.getRow(cur), cant=Number(v.cantidad)||1;
     var dt=new Date(+v.fecha.slice(0,4),+v.fecha.slice(5,7)-1,+v.fecha.slice(8,10));
-    var vals=[i+1,dt,v.hora||"",v.vehiculo||"",co?co.nombre:v.conductorId,ru?ru.nombre:v.rutaCodigo,String(v.remision||""),cant,""];
+    var vals=[i+1,dt,v.hora||"",v.vehiculo||"",co?co.nombre:v.conductorId,ru?ru.nombre:v.rutaCodigo,remTxt,cant,""];
     vals.forEach(function(x,j){ var c=row.getCell(j+1); c.value=x; c.font={size:10.5};
       c.alignment={vertical:"middle",horizontal:(j===4||j===5)?"left":"center",wrapText:j===5};
-      c.border={top:{style:"thin",color:{argb:LINE}},bottom:{style:"thin",color:{argb:LINE}},left:{style:"thin",color:{argb:LINE}},right:{style:"thin",color:{argb:LINE}}};
+      c.border=brd;
       if(i%2===1) c.fill={type:"pattern",pattern:"solid",fgColor:{argb:CREAM}};
       if(j===1) c.numFmt="dd/mm/yyyy"; });
-    row.height=20;
-  });
-  var tr=ws.getRow(HR+lista.length+1); tr.height=24;
-  ws.mergeCells(HR+lista.length+1,1,HR+lista.length+1,7);
-  tr.getCell(1).value="TOTAL DE VIAJES"; tr.getCell(1).alignment={horizontal:"right",vertical:"middle"}; tr.getCell(8).value=tot; tr.getCell(8).alignment={horizontal:"center",vertical:"middle"};
-  for(var k=1;k<=9;k++){ var tc=tr.getCell(k); tc.font={bold:true,color:{argb:NAVY},size:11}; tc.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF3E3BF"}}; }
-  var nr=HR+lista.length+3; ws.mergeCells("A"+nr+":I"+(nr+1));
-  ws.getCell("A"+nr).value="Por favor, remitir el Batch correspondiente a los viajes aquí relacionados para su conciliación y facturación.";
+    row.height=20; cur++; return cant;
+  }
+  function pintaTotal(label,n,color){
+    var tr=ws.getRow(cur); tr.height=24; ws.mergeCells(cur,1,cur,7);
+    tr.getCell(1).value=label; tr.getCell(1).alignment={horizontal:"right",vertical:"middle"}; tr.getCell(8).value=n; tr.getCell(8).alignment={horizontal:"center",vertical:"middle"};
+    for(var k=1;k<=9;k++){ var tc=tr.getCell(k); tc.font={bold:true,color:{argb:NAVY},size:11}; tc.fill={type:"pattern",pattern:"solid",fgColor:{argb:color||"FFF3E3BF"}}; }
+    cur++;
+  }
+  var tot=0;
+  lista.forEach(function(v,i){ tot+=pintaFila(i,v,String(v.remision||"")); });
+  if(lista.length) pintaTotal("TOTAL DE VIAJES DEL PERIODO",tot);
+  var totP=0;
+  if(pend.length){
+    if(lista.length) cur++;
+    ws.mergeCells(cur,1,cur,9); var bn=ws.getRow(cur); bn.height=24;
+    var bc=bn.getCell(1); bc.value="VIAJES PENDIENTES DE BATCH DE QUINCENAS / PERIODOS ANTERIORES (anteriores al "+fd(d)+")";
+    bc.font={bold:true,size:11.5,color:{argb:"FFFFFFFF"}}; bc.alignment={vertical:"middle",horizontal:"left"};
+    for(var kk=1;kk<=9;kk++) bn.getCell(kk).fill={type:"pattern",pattern:"solid",fgColor:{argb:GOLD}};
+    cur++;
+    pend.forEach(function(x,i){
+      var rem=x.sinrem ? "(sin remisión registrada)" : x.faltan.map(function(p){ return p.rem; }).join(" - ");
+      totP+=pintaFila(i,x.v,rem);
+    });
+    pintaTotal("TOTAL DE VIAJES PENDIENTES DE PERIODOS ANTERIORES",totP,"FFF3E3BF");
+  }
+  if(pend.length && lista.length) pintaTotal("TOTAL GENERAL DE VIAJES A CONCILIAR",tot+totP,"FFE8D6A3");
+  var nr=cur+1; ws.mergeCells("A"+nr+":I"+(nr+1));
+  ws.getCell("A"+nr).value="Por favor, remitir el Batch correspondiente a los viajes aquí relacionados"+(pend.length?" (incluidos los pendientes de periodos anteriores)":"")+" para su conciliación y facturación.";
   ws.getCell("A"+nr).font={italic:true,size:10.5,color:{argb:"FF5C6B74"}}; ws.getCell("A"+nr).alignment={wrapText:true,vertical:"top"};
   ws.views=[{showGridLines:false,state:"frozen",ySplit:HR}];
   ws.pageSetup.printTitlesRow=HR+":"+HR;
   var buf=await wb.xlsx.writeBuffer();
   var url=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
   var a=document.createElement("a"); a.href=url; a.download="relacion-viajes-IGC-"+d+"_a_"+h+".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(url);},2000);
-  infMsg("✔ Informe generado con "+lista.length+" viajes ("+tot+" en total).","ok");
+  infMsg("✔ Informe generado: "+lista.length+" viajes del periodo ("+tot+" en total)"+(incPend?" y "+pend.length+" viaje(s) pendientes de periodos anteriores ("+totP+" en total)":"")+".","ok");
 }
 
 /* ===== Cruce Batch vs archivo externo + ajuste de pesos ===== */
