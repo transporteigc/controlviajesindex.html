@@ -283,7 +283,7 @@ body.rol-aprobador .solo-aprobador{display:inline-block;}
     <p class="eyebrow">Paso 1</p>
     <h2>Registro diario de viajes</h2>
     <p>Un conductor puede tener varias filas el mismo día — una por cada ruta distinta que haya recorrido. El valor unitario se toma de la tabla de rutas; el sistema avisa si el mismo conductor, vehículo, fecha y ruta ya fue registrado.</p>
-    <ol class="pasos"><li>Elige el conductor, el vehículo y la ruta del viaje.</li><li>Escribe la fecha, la hora, el número de remisión y la cantidad de viajes.</li><li>Pulsa «Registrar viaje»: queda guardado y sincronizado solo.</li></ol>
+    <ol class="pasos"><li>Elige el conductor, el vehículo y la ruta del viaje.</li><li>Escribe la fecha, la hora, el número de remisión, la cantidad de viajes y, si lo tienes, el peso en kg.</li><li>Pulsa «Registrar viaje»: queda guardado y sincronizado solo.</li></ol>
   </div></div>
 
   <div class="card">
@@ -294,10 +294,11 @@ body.rol-aprobador .solo-aprobador{display:inline-block;}
       <div class="field"><label for="vVehiculo">Vehículo</label><select id="vVehiculo"></select></div>
       <div class="field"><label for="vRuta">Ruta</label><select id="vRuta"></select></div>
     </div>
-    <div class="grid3">
+    <div class="grid4">
       <div class="field"><label for="vHora">Hora del viaje</label><input type="time" id="vHora"></div>
       <div class="field"><label for="vRemision">N.º de remisión del proveedor</label><input type="text" id="vRemision" placeholder="Ej. 0012345" autocomplete="off"></div>
       <div class="field"><label for="vCantidad">Cantidad de viajes</label><input type="number" id="vCantidad" min="1" step="1" value="1"></div>
+      <div class="field"><label for="vPeso">Peso del viaje (kg)</label><input type="number" id="vPeso" min="0" step="1" placeholder="Ej. 34990 (opcional)"></div>
     </div>
     <div class="grid3">
       <div class="field"><label for="vValorUnitario">Valor unitario (de la ruta)</label><input type="number" id="vValorUnitario" disabled></div>
@@ -319,7 +320,7 @@ body.rol-aprobador .solo-aprobador{display:inline-block;}
     <div class="hint" id="rResumen" style="margin:0 0 8px;"></div>
     <div class="btn-row"><button class="btn" onclick="limpiarFiltroRegistros()">Ver los 40 más recientes</button><button class="btn gold" onclick="exportarRegistro()">Exportar todos los viajes a Excel</button></div>
     <div class="table-wrap"><table class="data" id="tablaViajesRecientes">
-      <thead><tr><th>Fecha</th><th>Hora</th><th>Conductor</th><th>Vehículo</th><th>Ruta</th><th>Remisión</th><th>Viajes</th><th>Valor unit.</th><th>Total</th><th>Observación</th><th></th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Hora</th><th>Conductor</th><th>Vehículo</th><th>Ruta</th><th>Remisión</th><th>Viajes</th><th>Peso (kg)</th><th>Valor unit.</th><th>Total</th><th>Observación</th><th></th></tr></thead>
       <tbody></tbody>
     </table></div>
   </div>
@@ -1286,6 +1287,17 @@ function actualizarValorUnitario(){
   document.getElementById("vTotal").value = Math.round(cant*valorUnit);
 }
 
+/* Lee y valida el peso del viaje (kg). Es opcional: vacío = sin peso. Devuelve {ok, val} (val "" si no se digitó). */
+function leerPesoViaje(alertBox){
+  var raw = String(document.getElementById("vPeso").value||"").trim();
+  if(raw==="") return {ok:true, val:""};
+  var n = Number(raw);
+  if(isNaN(n) || n<0){ alertBox.innerHTML = '<div class="callout danger">El peso debe ser un número en kilogramos mayor o igual a cero.</div>'; return {ok:false}; }
+  n = Math.round(n);
+  if(n>0 && n<100 && !confirm("El peso digitado es de solo "+n+" kg. El campo va en KILOGRAMOS (ej. 34990 y no 34,99 toneladas). ¿Deseas guardarlo así?")) return {ok:false};
+  return {ok:true, val:n};
+}
+
 function guardarViaje(){
   if(EDIT_VIAJE_ID){ guardarEdicionViaje(); return; }
   var fecha = document.getElementById("vFecha").value;
@@ -1311,6 +1323,7 @@ function guardarViaje(){
     alertBox.innerHTML = '<div class="callout danger">Escribe el número de la remisión del proveedor.</div>';
     return;
   }
+  var pesoR = leerPesoViaje(alertBox); if(!pesoR.ok) return;
   var remisionNorm = remision.toLowerCase();
   var remDup = DB.viajes.filter(function(v){ return (v.remision||"").trim().toLowerCase()===remisionNorm; })[0];
   if(remDup){
@@ -1335,12 +1348,13 @@ function guardarViaje(){
   }
   var valorUnit = ruta ? ruta.valor : 0;
   var total = cantidad*valorUnit;
-  var nuevo = {id:uid(), fecha:fecha, conductorId:conductorId, vehiculo:vehiculo, rutaCodigo:rutaCod, hora:hora, remision:remision, cantidad:cantidad, valorUnitario:valorUnit, total:total, observacion:obs, createdAt: nowDateStr()+" "+nowTimeStr()};
+  var nuevo = {id:uid(), fecha:fecha, conductorId:conductorId, vehiculo:vehiculo, rutaCodigo:rutaCod, hora:hora, remision:remision, cantidad:cantidad, peso:pesoR.val, valorUnitario:valorUnit, total:total, observacion:obs, createdAt: nowDateStr()+" "+nowTimeStr()};
   DB.viajes.push(nuevo);
-  logHistorial("viaje", nuevo.id, "nuevo registro", "", cantidad+" viaje(s) "+ruta.nombre+" = "+fmt(total)+" · "+hora+" · remisión "+remision, "", quincenaDeFecha(fecha)?quincenaDeFecha(fecha).key:"", conductorId);
+  logHistorial("viaje", nuevo.id, "nuevo registro", "", cantidad+" viaje(s) "+ruta.nombre+" = "+fmt(total)+" · "+hora+" · remisión "+remision+(pesoR.val!==""?" · peso "+pesoR.val+" kg":""), "", quincenaDeFecha(fecha)?quincenaDeFecha(fecha).key:"", conductorId);
   saveDB();
   document.getElementById("vObs").value = "";
   document.getElementById("vRemision").value = "";
+  document.getElementById("vPeso").value = "";
   document.getElementById("vHora").value = nowTimeStr();
   document.getElementById("vCantidad").value = 1;
   renderViajesRecientes();
@@ -1377,6 +1391,7 @@ function editarViaje(id){
   document.getElementById("vHora").value = v.hora || "";
   document.getElementById("vRemision").value = v.remision || "";
   document.getElementById("vCantidad").value = v.cantidad;
+  document.getElementById("vPeso").value = (v.peso===undefined||v.peso===null) ? "" : v.peso;
   document.getElementById("vObs").value = v.observacion || "";
   document.getElementById("vValorUnitario").value = v.valorUnitario;
   document.getElementById("vTotal").value = Math.round(v.total);
@@ -1386,7 +1401,7 @@ function editarViaje(id){
   document.getElementById("btnGuardarViaje").textContent = bloqueado ? "Guardar remisión" : "Guardar cambios";
   document.getElementById("btnCancelarEdicionViaje").style.display = "";
   document.getElementById("viajeAlert").innerHTML = bloqueado
-    ? '<div class="callout warn">Este viaje pertenece a una quincena ya aprobada: solo puedes agregar o modificar el <b>N.º de remisión</b>. Los demás datos están bloqueados.</div>'
+    ? '<div class="callout warn">Este viaje pertenece a una quincena ya aprobada: solo puedes agregar o modificar el <b>N.º de remisión</b> y el <b>peso</b>. Los demás datos están bloqueados.</div>'
     : '<div class="callout info">Estás editando un viaje. Modifica los datos y pulsa «Guardar cambios».</div>';
   document.getElementById("vRemision").focus();
   window.scrollTo({top:0, behavior:"smooth"});
@@ -1399,6 +1414,7 @@ function salirEdicionViaje(){
   document.getElementById("btnGuardarViaje").textContent = "Registrar viaje";
   document.getElementById("btnCancelarEdicionViaje").style.display = "none";
   document.getElementById("vRemision").value = "";
+  document.getElementById("vPeso").value = "";
   document.getElementById("vObs").value = "";
   document.getElementById("vCantidad").value = 1;
   document.getElementById("vHora").value = nowTimeStr();
@@ -1415,6 +1431,7 @@ function guardarEdicionViaje(){
   if(!v){ salirEdicionViaje(); return; }
   var remision = (document.getElementById("vRemision").value || "").trim();
   if(!remision){ alertBox.innerHTML = '<div class="callout danger">Escribe el número de la remisión del proveedor.</div>'; return; }
+  var pesoR = leerPesoViaje(alertBox); if(!pesoR.ok) return;
   var norm = remision.toLowerCase();
   var remDup = DB.viajes.filter(function(x){ return x.id!==v.id && (x.remision||"").trim().toLowerCase()===norm; })[0];
   if(remDup){
@@ -1423,15 +1440,18 @@ function guardarEdicionViaje(){
   }
   var qk = quincenaDeFecha(v.fecha) ? quincenaDeFecha(v.fecha).key : "";
 
-  /* Quincena aprobada: SOLO cambia la remisión, nada más. */
+  /* Quincena aprobada: SOLO cambian la remisión y el peso (datos informativos), nada más. */
   if(isQuincenaLocked(v.conductorId, v.fecha)){
-    var antes = v.remision || "";
-    if(antes === remision){ alertBox.innerHTML = '<div class="callout warn">No hay cambios: la remisión es la misma.</div>'; return; }
-    v.remision = remision;
-    logHistorial("viaje", v.id, "remisión (quincena aprobada)", antes||"(vacía)", remision, "Se agregó/modificó la remisión de un viaje de quincena aprobada", qk, v.conductorId);
+    var antes = v.remision || "", pesoAntes = (v.peso===undefined||v.peso===null) ? "" : v.peso;
+    if(antes === remision && String(pesoAntes) === String(pesoR.val)){ alertBox.innerHTML = '<div class="callout warn">No hay cambios: la remisión y el peso son los mismos.</div>'; return; }
+    var camb = [];
+    if(antes !== remision) camb.push("remisión: "+(antes||"(vacía)")+" → "+remision);
+    if(String(pesoAntes) !== String(pesoR.val)) camb.push("peso (kg): "+(pesoAntes===""?"(vacío)":pesoAntes)+" → "+(pesoR.val===""?"(vacío)":pesoR.val));
+    v.remision = remision; v.peso = pesoR.val;
+    logHistorial("viaje", v.id, "remisión/peso (quincena aprobada)", "", camb.join(" | "), "Se agregó/modificó la remisión o el peso de un viaje de quincena aprobada", qk, v.conductorId);
     saveDB();
     salirEdicionViaje();
-    alertBox.innerHTML = '<div class="callout ok">✔ Remisión guardada. Ningún otro dato del viaje fue modificado.</div>';
+    alertBox.innerHTML = '<div class="callout ok">✔ Remisión y peso guardados. Ningún otro dato del viaje fue modificado.</div>';
     renderViajesRecientes(); renderConsolidados(); renderAnualDashboard();
     return;
   }
@@ -1454,10 +1474,10 @@ function guardarEdicionViaje(){
   function ch(nombre, a, b){ if(String(a)!==String(b)) cambios.push(nombre+": "+a+" → "+b); }
   ch("fecha", v.fecha, fecha); ch("conductor", v.conductorId, conductorId); ch("vehículo", v.vehiculo, vehiculo);
   ch("ruta", v.rutaCodigo, rutaCod); ch("hora", v.hora||"", hora); ch("remisión", v.remision||"", remision);
-  ch("cantidad", v.cantidad, cantidad); ch("observación", v.observacion||"", obs);
+  ch("cantidad", v.cantidad, cantidad); ch("observación", v.observacion||"", obs); ch("peso (kg)", (v.peso===undefined||v.peso===null)?"":v.peso, pesoR.val);
   if(!cambios.length){ alertBox.innerHTML = '<div class="callout warn">No hay cambios para guardar.</div>'; return; }
   v.fecha=fecha; v.conductorId=conductorId; v.vehiculo=vehiculo; v.rutaCodigo=rutaCod; v.hora=hora; v.remision=remision;
-  v.cantidad=cantidad; v.valorUnitario=valorUnit; v.total=total; v.observacion=obs;
+  v.cantidad=cantidad; v.peso=pesoR.val; v.valorUnitario=valorUnit; v.total=total; v.observacion=obs;
   logHistorial("viaje", v.id, "edición", "", cambios.join(" | "), "", quincenaDeFecha(fecha)?quincenaDeFecha(fecha).key:"", conductorId);
   saveDB();
   salirEdicionViaje();
@@ -1531,11 +1551,11 @@ function renderViajesRecientes(){
   document.getElementById("rTituloNota").textContent = filtrando ? "(según el filtro)" : "(los 40 más recientes)";
   var tv = todos.reduce(function(a,v){ return a+(Number(v.cantidad)||0); },0), tt = todos.reduce(function(a,v){ return a+(Number(v.total)||0); },0);
   document.getElementById("rResumen").textContent = filtrando ? (rows.length+" registro(s) · "+tv+" viaje(s) · total "+fmt(tt)) : "Elige año, mes o conductor para ver todos los viajes de ese periodo.";
-  if(rows.length===0){ tbody.innerHTML = '<tr class="empty-row"><td colspan="11">'+(filtrando?"No hay viajes para este filtro.":"Aún no hay viajes registrados.")+'</td></tr>'; return; }
+  if(rows.length===0){ tbody.innerHTML = '<tr class="empty-row"><td colspan="12">'+(filtrando?"No hay viajes para este filtro.":"Aún no hay viajes registrados.")+'</td></tr>'; return; }
   tbody.innerHTML = rows.map(function(v){
     var c = conductorById(v.conductorId);
     var r = rutaByCodigo(v.rutaCodigo);
-    return '<tr><td>'+v.fecha+'</td><td>'+(v.hora||"—")+'</td><td class="txt">'+(c?c.nombre:v.conductorId)+'</td><td>'+v.vehiculo+'</td><td class="txt">'+(r?r.nombre:v.rutaCodigo)+'</td><td>'+(v.remision?escHtml(v.remision):"—")+'</td><td>'+v.cantidad+'</td><td>'+fmt(v.valorUnitario)+'</td><td>'+fmt(v.total)+'</td><td class="txt">'+(v.observacion||"")+'</td><td style="white-space:nowrap;"><button class="btn sm" onclick="editarViaje(\''+v.id+'\')">Editar</button> <button class="btn sm danger" onclick="eliminarViaje(\''+v.id+'\')">Eliminar</button></td></tr>';
+    return '<tr><td>'+v.fecha+'</td><td>'+(v.hora||"—")+'</td><td class="txt">'+(c?c.nombre:v.conductorId)+'</td><td>'+v.vehiculo+'</td><td class="txt">'+(r?r.nombre:v.rutaCodigo)+'</td><td>'+(v.remision?escHtml(v.remision):"—")+'</td><td>'+v.cantidad+'</td><td>'+(Number(v.peso)>0?Number(v.peso).toLocaleString("es-CO"):"—")+'</td><td>'+fmt(v.valorUnitario)+'</td><td>'+fmt(v.total)+'</td><td class="txt">'+(v.observacion||"")+'</td><td style="white-space:nowrap;"><button class="btn sm" onclick="editarViaje(\''+v.id+'\')">Editar</button> <button class="btn sm danger" onclick="eliminarViaje(\''+v.id+'\')">Eliminar</button></td></tr>';
   }).join("");
 }
 
@@ -2335,7 +2355,7 @@ function libroDesde(hojas){
 function viajesAFilas(lista){
   return lista.map(function(v){
     var c=conductorById(v.conductorId); var r=rutaByCodigo(v.rutaCodigo);
-    return {Fecha:v.fecha, Hora:v.hora||"", Conductor:c?c.nombre:v.conductorId, Vehiculo:v.vehiculo, Ruta:r?r.nombre:v.rutaCodigo, "Remision proveedor":v.remision||"", Viajes:v.cantidad, "Valor unitario":v.valorUnitario, Total:v.total, Observacion:v.observacion||""};
+    return {Fecha:v.fecha, Hora:v.hora||"", Conductor:c?c.nombre:v.conductorId, Vehiculo:v.vehiculo, Ruta:r?r.nombre:v.rutaCodigo, "Remision proveedor":v.remision||"", Viajes:v.cantidad, "Peso (kg)":(Number(v.peso)>0?Number(v.peso):""), "Valor unitario":v.valorUnitario, Total:v.total, Observacion:v.observacion||""};
   });
 }
 function exportarRegistro(){
@@ -3962,22 +3982,22 @@ async function exportarInformeCliente(){
   var NAVY="FF002E42", NAVY2="FF0B4258", GOLD="FFCE8813", CREAM="FFFAF7EF", LINE="FFD8D2C1";
   var wb=new ExcelJS.Workbook(); wb.creator="Transporte IGC S.A.S.";
   var ws=wb.addWorksheet("Relación de viajes",{views:[{showGridLines:false}],pageSetup:{orientation:"landscape",paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0}});
-  var W=[6,12,9,13,30,42,20,9,18]; ws.columns=W.map(function(w){return {width:w};});
+  var W=[6,12,9,13,30,42,20,9,14,18]; ws.columns=W.map(function(w){return {width:w};});
   var fillN={type:"pattern",pattern:"solid",fgColor:{argb:NAVY}};
-  for(var r=1;r<=4;r++){ ws.getRow(r).height=24; for(var c=1;c<=9;c++) ws.getRow(r).getCell(c).fill=fillN; }
-  ws.getRow(5).height=5; for(var c2=1;c2<=9;c2++) ws.getRow(5).getCell(c2).fill={type:"pattern",pattern:"solid",fgColor:{argb:GOLD}};
+  for(var r=1;r<=4;r++){ ws.getRow(r).height=24; for(var c=1;c<=10;c++) ws.getRow(r).getCell(c).fill=fillN; }
+  ws.getRow(5).height=5; for(var c2=1;c2<=10;c2++) ws.getRow(5).getCell(c2).fill={type:"pattern",pattern:"solid",fgColor:{argb:GOLD}};
   try{
     var img=document.querySelector(".brand img"), src=img.src, hh=84, ww=Math.round(hh*((img.naturalWidth||640)/(img.naturalHeight||416)));
     var id=wb.addImage({base64:src.split(",")[1],extension:"png"});
     ws.addImage(id,{tl:{col:0.15,row:0.1},ext:{width:ww,height:hh}});
   }catch(e){}
-  ws.mergeCells("C1:I1"); ws.getCell("C1").value="TRANSPORTE IGC S.A.S."; ws.getCell("C1").font={name:"Calibri",size:20,bold:true,color:{argb:"FFFFFFFF"}}; ws.getCell("C1").alignment={vertical:"middle"};
-  ws.mergeCells("C2:I2"); ws.getCell("C2").value="Tu carga segura · transporteigcsas@gmail.com"; ws.getCell("C2").font={size:11,italic:true,color:{argb:"FFE8A93A"}};
-  ws.mergeCells("C3:I3"); ws.getCell("C3").value="RELACIÓN DE VIAJES PARA CONCILIACIÓN DE BATCH"; ws.getCell("C3").font={size:14,bold:true,color:{argb:"FFFFFFFF"}};
+  ws.mergeCells("C1:J1"); ws.getCell("C1").value="TRANSPORTE IGC S.A.S."; ws.getCell("C1").font={name:"Calibri",size:20,bold:true,color:{argb:"FFFFFFFF"}}; ws.getCell("C1").alignment={vertical:"middle"};
+  ws.mergeCells("C2:J2"); ws.getCell("C2").value="Tu carga segura · transporteigcsas@gmail.com"; ws.getCell("C2").font={size:11,italic:true,color:{argb:"FFE8A93A"}};
+  ws.mergeCells("C3:J3"); ws.getCell("C3").value="RELACIÓN DE VIAJES PARA CONCILIACIÓN DE BATCH"; ws.getCell("C3").font={size:14,bold:true,color:{argb:"FFFFFFFF"}};
   var fd=function(x){ return x.slice(8,10)+"/"+x.slice(5,7)+"/"+x.slice(0,4); };
-  ws.mergeCells("C4:I4"); ws.getCell("C4").value="Periodo: "+fd(d)+" al "+fd(h)+(pend.length?" (incluye pendientes de periodos anteriores)":"")+"   ·   Generado: "+fd(nowDateStr()); ws.getCell("C4").font={size:11,color:{argb:"FFFFFFFF"}};
-  ws.mergeCells("A7:I7"); ws.getCell("A7").value="Cliente: "+(cliente||"—"); ws.getCell("A7").font={size:12,bold:true,color:{argb:NAVY}}; ws.getRow(7).height=22; ws.getCell("A7").alignment={vertical:"middle"};
-  var HR=8, heads=["N.º","Fecha","Hora","Vehículo","Conductor","Ruta","Remisión proveedor","Viajes","Batch (cliente)"];
+  ws.mergeCells("C4:J4"); ws.getCell("C4").value="Periodo: "+fd(d)+" al "+fd(h)+(pend.length?" (incluye pendientes de periodos anteriores)":"")+"   ·   Generado: "+fd(nowDateStr()); ws.getCell("C4").font={size:11,color:{argb:"FFFFFFFF"}};
+  ws.mergeCells("A7:J7"); ws.getCell("A7").value="Cliente: "+(cliente||"—"); ws.getCell("A7").font={size:12,bold:true,color:{argb:NAVY}}; ws.getRow(7).height=22; ws.getCell("A7").alignment={vertical:"middle"};
+  var HR=8, heads=["N.º","Fecha","Hora","Vehículo","Conductor","Ruta","Remisión proveedor","Viajes","Peso (kg)","Batch (cliente)"];
   var hr=ws.getRow(HR); hr.height=26;
   var brd={top:{style:"thin",color:{argb:LINE}},bottom:{style:"thin",color:{argb:LINE}},left:{style:"thin",color:{argb:LINE}},right:{style:"thin",color:{argb:LINE}}};
   heads.forEach(function(t,i){ var c=hr.getCell(i+1); c.value=t; c.font={bold:true,color:{argb:"FFFFFFFF"},size:11}; c.fill={type:"pattern",pattern:"solid",fgColor:{argb:NAVY2}}; c.alignment={horizontal:"center",vertical:"middle",wrapText:true}; c.border=brd; });
@@ -3985,39 +4005,39 @@ async function exportarInformeCliente(){
   function pintaFila(i,v,remTxt){
     var co=conductorById(v.conductorId), ru=rutaByCodigo(v.rutaCodigo), row=ws.getRow(cur), cant=Number(v.cantidad)||1;
     var dt=new Date(+v.fecha.slice(0,4),+v.fecha.slice(5,7)-1,+v.fecha.slice(8,10));
-    var vals=[i+1,dt,v.hora||"",v.vehiculo||"",co?co.nombre:v.conductorId,ru?ru.nombre:v.rutaCodigo,remTxt,cant,""];
+    var vals=[i+1,dt,v.hora||"",v.vehiculo||"",co?co.nombre:v.conductorId,ru?ru.nombre:v.rutaCodigo,remTxt,cant,(Number(v.peso)>0?Number(v.peso):""),""];
     vals.forEach(function(x,j){ var c=row.getCell(j+1); c.value=x; c.font={size:10.5};
       c.alignment={vertical:"middle",horizontal:(j===4||j===5)?"left":"center",wrapText:j===5};
       c.border=brd;
       if(i%2===1) c.fill={type:"pattern",pattern:"solid",fgColor:{argb:CREAM}};
-      if(j===1) c.numFmt="dd/mm/yyyy"; });
-    row.height=20; cur++; return cant;
+      if(j===1) c.numFmt="dd/mm/yyyy"; if(j===8) c.numFmt="#,##0"; });
+    row.height=20; cur++; return {n:cant, kg:(Number(v.peso)>0?Number(v.peso):0), sinPeso:!(Number(v.peso)>0)};
   }
-  function pintaTotal(label,n,color){
+  function pintaTotal(label,n,kg,color){
     var tr=ws.getRow(cur); tr.height=24; ws.mergeCells(cur,1,cur,7);
-    tr.getCell(1).value=label; tr.getCell(1).alignment={horizontal:"right",vertical:"middle"}; tr.getCell(8).value=n; tr.getCell(8).alignment={horizontal:"center",vertical:"middle"};
-    for(var k=1;k<=9;k++){ var tc=tr.getCell(k); tc.font={bold:true,color:{argb:NAVY},size:11}; tc.fill={type:"pattern",pattern:"solid",fgColor:{argb:color||"FFF3E3BF"}}; }
+    tr.getCell(1).value=label; tr.getCell(1).alignment={horizontal:"right",vertical:"middle"}; tr.getCell(8).value=n; tr.getCell(8).alignment={horizontal:"center",vertical:"middle"}; tr.getCell(9).value=kg; tr.getCell(9).numFmt="#,##0"; tr.getCell(9).alignment={horizontal:"center",vertical:"middle"};
+    for(var k=1;k<=10;k++){ var tc=tr.getCell(k); tc.font={bold:true,color:{argb:NAVY},size:11}; tc.fill={type:"pattern",pattern:"solid",fgColor:{argb:color||"FFF3E3BF"}}; }
     cur++;
   }
-  var tot=0;
-  lista.forEach(function(v,i){ tot+=pintaFila(i,v,String(v.remision||"")); });
-  if(lista.length) pintaTotal("TOTAL DE VIAJES DEL PERIODO",tot);
-  var totP=0;
+  var tot=0, kgT=0, sinPesoT=0;
+  lista.forEach(function(v,i){ var q=pintaFila(i,v,String(v.remision||"")); tot+=q.n; kgT+=q.kg; if(q.sinPeso) sinPesoT++; });
+  if(lista.length) pintaTotal("TOTAL DE VIAJES DEL PERIODO",tot,kgT);
+  var totP=0, kgP=0;
   if(pend.length){
     if(lista.length) cur++;
-    ws.mergeCells(cur,1,cur,9); var bn=ws.getRow(cur); bn.height=24;
+    ws.mergeCells(cur,1,cur,10); var bn=ws.getRow(cur); bn.height=24;
     var bc=bn.getCell(1); bc.value="VIAJES PENDIENTES DE BATCH DE QUINCENAS / PERIODOS ANTERIORES (anteriores al "+fd(d)+")";
     bc.font={bold:true,size:11.5,color:{argb:"FFFFFFFF"}}; bc.alignment={vertical:"middle",horizontal:"left"};
-    for(var kk=1;kk<=9;kk++) bn.getCell(kk).fill={type:"pattern",pattern:"solid",fgColor:{argb:GOLD}};
+    for(var kk=1;kk<=10;kk++) bn.getCell(kk).fill={type:"pattern",pattern:"solid",fgColor:{argb:GOLD}};
     cur++;
     pend.forEach(function(x,i){
       var rem=x.sinrem ? "(sin remisión registrada)" : x.faltan.map(function(p){ return p.rem; }).join(" - ");
-      totP+=pintaFila(i,x.v,rem);
+      var q=pintaFila(i,x.v,rem); totP+=q.n; kgP+=q.kg; if(q.sinPeso) sinPesoT++;
     });
-    pintaTotal("TOTAL DE VIAJES PENDIENTES DE PERIODOS ANTERIORES",totP,"FFF3E3BF");
+    pintaTotal("TOTAL DE VIAJES PENDIENTES DE PERIODOS ANTERIORES",totP,kgP,"FFF3E3BF");
   }
-  if(pend.length && lista.length) pintaTotal("TOTAL GENERAL DE VIAJES A CONCILIAR",tot+totP,"FFE8D6A3");
-  var nr=cur+1; ws.mergeCells("A"+nr+":I"+(nr+1));
+  if(pend.length && lista.length) pintaTotal("TOTAL GENERAL DE VIAJES A CONCILIAR",tot+totP,kgT+kgP,"FFE8D6A3");
+  var nr=cur+1; ws.mergeCells("A"+nr+":J"+(nr+1));
   ws.getCell("A"+nr).value="Por favor, remitir el Batch correspondiente a los viajes aquí relacionados"+(pend.length?" (incluidos los pendientes de periodos anteriores)":"")+" para su conciliación y facturación.";
   ws.getCell("A"+nr).font={italic:true,size:10.5,color:{argb:"FF5C6B74"}}; ws.getCell("A"+nr).alignment={wrapText:true,vertical:"top"};
   ws.views=[{showGridLines:false,state:"frozen",ySplit:HR}];
@@ -4025,7 +4045,7 @@ async function exportarInformeCliente(){
   var buf=await wb.xlsx.writeBuffer();
   var url=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
   var a=document.createElement("a"); a.href=url; a.download="relacion-viajes-IGC-"+d+"_a_"+h+".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(url);},2000);
-  infMsg("✔ Informe generado: "+lista.length+" viajes del periodo ("+tot+" en total)"+(incPend?" y "+pend.length+" viaje(s) pendientes de periodos anteriores ("+totP+" en total)":"")+".","ok");
+  infMsg((sinPesoT?"⚠ "+sinPesoT+" viaje(s) no tienen peso registrado y salen con la celda de peso vacía. ":"")+"✔ Informe generado: "+lista.length+" viajes del periodo ("+tot+" en total)"+(incPend?" y "+pend.length+" viaje(s) pendientes de periodos anteriores ("+totP+" en total)":"")+".","ok");
 }
 
 /* ===== Cruce Batch vs archivo externo + ajuste de pesos ===== */
