@@ -283,7 +283,7 @@ body.rol-aprobador .solo-aprobador{display:inline-block;}
     <p class="eyebrow">Paso 1</p>
     <h2>Registro diario de viajes</h2>
     <p>Un conductor puede tener varias filas el mismo día — una por cada ruta distinta que haya recorrido. El valor unitario se toma de la tabla de rutas; el sistema avisa si el mismo conductor, vehículo, fecha y ruta ya fue registrado.</p>
-    <ol class="pasos"><li>Elige el conductor, el vehículo y la ruta del viaje.</li><li>Escribe la fecha, la hora, el número de remesa (remisión del proveedor), la cantidad de viajes y el peso en kg: con la remesa y el peso se concilia luego en «Facturación por corte» contra el Batch y el archivo externo.</li><li>Pulsa «Registrar viaje»: queda guardado y sincronizado solo.</li></ol>
+    <ol class="pasos"><li>Elige el conductor, el vehículo y la ruta del viaje.</li><li>Escribe la fecha, la hora, el número de remisión del proveedor (la que entrega al momento del cargue), el número de remesa de transporte de carga, la cantidad de viajes y el peso en kg. En «Facturación por corte» el viaje se cruza con el Batch por la remisión del proveedor y con el archivo externo por la remesa de transporte.</li><li>Pulsa «Registrar viaje»: queda guardado y sincronizado solo.</li></ol>
   </div></div>
 
   <div class="card">
@@ -294,9 +294,10 @@ body.rol-aprobador .solo-aprobador{display:inline-block;}
       <div class="field"><label for="vVehiculo">Vehículo</label><select id="vVehiculo"></select></div>
       <div class="field"><label for="vRuta">Ruta</label><select id="vRuta"></select></div>
     </div>
-    <div class="grid4">
+    <div class="grid4" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));">
       <div class="field"><label for="vHora">Hora del viaje</label><input type="time" id="vHora"></div>
-      <div class="field"><label for="vRemision">N.º de remesa (remisión del proveedor)</label><input type="text" id="vRemision" placeholder="Ej. 0012345" autocomplete="off"></div>
+      <div class="field"><label for="vRemision">N.º de remisión del proveedor</label><input type="text" id="vRemision" placeholder="Ej. 0012345" autocomplete="off"></div>
+      <div class="field"><label for="vRemesa">N.º de remesa de transporte</label><input type="text" id="vRemesa" placeholder="Ej. RM-004567" autocomplete="off"></div>
       <div class="field"><label for="vCantidad">Cantidad de viajes</label><input type="number" id="vCantidad" min="1" step="1" value="1"></div>
       <div class="field"><label for="vPeso">Peso del viaje (kg)</label><input type="number" id="vPeso" min="0" step="1" placeholder="Ej. 34990 (opcional)"></div>
     </div>
@@ -320,7 +321,7 @@ body.rol-aprobador .solo-aprobador{display:inline-block;}
     <div class="hint" id="rResumen" style="margin:0 0 8px;"></div>
     <div class="btn-row"><button class="btn" onclick="limpiarFiltroRegistros()">Ver los 40 más recientes</button><button class="btn gold" onclick="exportarRegistro()">Exportar todos los viajes a Excel</button></div>
     <div class="table-wrap"><table class="data" id="tablaViajesRecientes">
-      <thead><tr><th>Fecha</th><th>Hora</th><th>Conductor</th><th>Vehículo</th><th>Ruta</th><th>Remesa / Remisión</th><th>Viajes</th><th>Peso (kg)</th><th>Valor unit.</th><th>Total</th><th>Observación</th><th></th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Hora</th><th>Conductor</th><th>Vehículo</th><th>Ruta</th><th>Remisión proveedor</th><th>Remesa transporte</th><th>Viajes</th><th>Peso (kg)</th><th>Valor unit.</th><th>Total</th><th>Observación</th><th></th></tr></thead>
       <tbody></tbody>
     </table></div>
   </div>
@@ -387,7 +388,7 @@ body.rol-aprobador .solo-aprobador{display:inline-block;}
   <div class="card">
     <h3>Detalle filtrado</h3>
     <div class="table-wrap"><table class="data" id="tablaDetalleFiltrado">
-      <thead><tr><th>Fecha</th><th>Hora</th><th>Conductor</th><th>Vehículo</th><th>Ruta</th><th>Remisión</th><th>Viajes</th><th>Total</th><th></th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Hora</th><th>Conductor</th><th>Vehículo</th><th>Ruta</th><th>Remisión proveedor</th><th>Remesa transporte</th><th>Viajes</th><th>Total</th><th></th></tr></thead>
       <tbody></tbody>
     </table></div>
   </div>
@@ -508,8 +509,8 @@ body.rol-aprobador .solo-aprobador{display:inline-block;}
   </div>
 
   <div class="card" id="cardCruce">
-    <h3>7. Cruce Batch vs archivo externo de control (peso por viaje)</h3>
-    <p class="hint" style="margin:0 0 8px;">Carga el archivo externo de control de la empresa (con número de remisión y peso). Se cruza remesa por remesa con el Batch del corte elegido arriba <b>y con el peso que registraste en el «Registro diario de viajes»</b> (por número de remesa/remisión): ves los tres pesos lado a lado, las diferencias Registro − Batch y Batch − externo, y si la remesa concilia. Además se propone un peso ajustado: ningún viaje puede pasar del límite y el total de cada número de batch nunca supera el total del Batch. Puedes corregir el peso ajustado a mano.</p>
+    <h3>7. Conciliación de tres vías: Registro diario · Batch · archivo externo (peso por viaje)</h3>
+    <p class="hint" style="margin:0 0 8px;">Carga el archivo externo de control de la empresa (con número de <b>remesa de transporte</b> y peso). En una sola conciliación se cruzan los tres datos de cada viaje: <b>Registro diario ↔ Batch</b> por el número de <b>remisión del proveedor</b>, y <b>Registro diario ↔ archivo externo</b> por el número de <b>remesa de transporte</b> registrado en ese mismo viaje. Ves los tres pesos lado a lado, las diferencias Registro − Batch y Batch − externo, y si el viaje concilia. Además se propone un peso ajustado: ningún viaje puede pasar del límite y el total de cada número de batch nunca supera el total del Batch. Puedes corregir el peso ajustado a mano.</p>
     <div class="grid4">
       <div class="field"><label for="cruArchivo">Archivo externo (Excel/CSV)</label><input type="file" id="cruArchivo" accept=".xlsx,.xls,.csv" onchange="cruceCargar(this)"></div>
       <div class="field"><label for="cruLimite">Límite por viaje (kg)</label><input type="number" id="cruLimite" value="34990" step="10" onchange="cruceReset()"></div>
@@ -517,7 +518,7 @@ body.rol-aprobador .solo-aprobador{display:inline-block;}
       <div class="field"><label for="cruTol">Tolerancia de conciliación (kg)</label><input type="number" id="cruTol" value="0" min="0" step="1" onchange="cruceReset()"></div>
     </div>
     <div class="grid3" id="cruCols" style="display:none;">
-      <div class="field"><label for="cruColRem">Columna de remisión</label><select id="cruColRem" onchange="cruceReset()"></select></div>
+      <div class="field"><label for="cruColRem">Columna de remesa de transporte (archivo externo)</label><select id="cruColRem" onchange="cruceReset()"></select></div>
       <div class="field"><label for="cruColPeso">Columna de peso</label><select id="cruColPeso" onchange="cruceReset()"></select></div>
       <div class="field"><label>&nbsp;</label><div class="btn-row" style="margin:0;"><button class="btn" onclick="cruceReset(true)">↺ Recalcular automático</button><button class="btn gold" onclick="cruceExportar()">Exportar cruce a Excel</button></div></div>
     </div>
@@ -1309,6 +1310,7 @@ function guardarViaje(){
   var obs = document.getElementById("vObs").value;
   var hora = (document.getElementById("vHora").value || "").trim();
   var remision = (document.getElementById("vRemision").value || "").trim();
+  var remesa = (document.getElementById("vRemesa").value || "").trim();
   var alertBox = document.getElementById("viajeAlert");
   alertBox.innerHTML = "";
 
@@ -1332,6 +1334,7 @@ function guardarViaje(){
     var okRem = confirm("La remisión "+remision+" ya está registrada ("+remDup.fecha+(remDup.hora?" "+remDup.hora:"")+", "+(cDup?cDup.nombre:remDup.conductorId)+"). ¿Deseas guardarla de todas formas?");
     if(!okRem) return;
   }
+  if(!confirmaRemesaDup(remesa, null)) return;
   var ruta = rutaByCodigo(rutaCod);
   if(!ruta || !ruta.valor){
     alertBox.innerHTML = '<div class="callout warn">Esta ruta no tiene un valor por viaje configurado. Se guardará en $0 — corrígelo en Configuración.</div>';
@@ -1349,12 +1352,13 @@ function guardarViaje(){
   }
   var valorUnit = ruta ? ruta.valor : 0;
   var total = cantidad*valorUnit;
-  var nuevo = {id:uid(), fecha:fecha, conductorId:conductorId, vehiculo:vehiculo, rutaCodigo:rutaCod, hora:hora, remision:remision, cantidad:cantidad, peso:pesoR.val, valorUnitario:valorUnit, total:total, observacion:obs, createdAt: nowDateStr()+" "+nowTimeStr()};
+  var nuevo = {id:uid(), fecha:fecha, conductorId:conductorId, vehiculo:vehiculo, rutaCodigo:rutaCod, hora:hora, remision:remision, remesa:remesa, cantidad:cantidad, peso:pesoR.val, valorUnitario:valorUnit, total:total, observacion:obs, createdAt: nowDateStr()+" "+nowTimeStr()};
   DB.viajes.push(nuevo);
-  logHistorial("viaje", nuevo.id, "nuevo registro", "", cantidad+" viaje(s) "+ruta.nombre+" = "+fmt(total)+" · "+hora+" · remisión "+remision+(pesoR.val!==""?" · peso "+pesoR.val+" kg":""), "", quincenaDeFecha(fecha)?quincenaDeFecha(fecha).key:"", conductorId);
+  logHistorial("viaje", nuevo.id, "nuevo registro", "", cantidad+" viaje(s) "+ruta.nombre+" = "+fmt(total)+" · "+hora+" · remisión "+remision+(remesa?" · remesa "+remesa:"")+(pesoR.val!==""?" · peso "+pesoR.val+" kg":""), "", quincenaDeFecha(fecha)?quincenaDeFecha(fecha).key:"", conductorId);
   saveDB();
   document.getElementById("vObs").value = "";
   document.getElementById("vRemision").value = "";
+  document.getElementById("vRemesa").value = "";
   document.getElementById("vPeso").value = "";
   document.getElementById("vHora").value = nowTimeStr();
   document.getElementById("vCantidad").value = 1;
@@ -1364,9 +1368,19 @@ function guardarViaje(){
 }
 
 
+/* Remesa de transporte repetida en otro viaje (pide confirmación). Devuelve false si el usuario cancela. */
+function confirmaRemesaDup(remesa, idPropio){
+  if(!remesa) return true;
+  var n = remesa.trim().toLowerCase();
+  var d = DB.viajes.filter(function(x){ return x.id!==idPropio && (x.remesa||"").trim().toLowerCase()===n; })[0];
+  if(!d) return true;
+  var c = conductorById(d.conductorId);
+  return confirm("La remesa de transporte "+remesa+" ya está registrada en otro viaje ("+d.fecha+(d.hora?" "+d.hora:"")+", "+(c?c.nombre:d.conductorId)+"). ¿Deseas guardarla de todas formas?");
+}
+
 /* ===== Edición de viajes =====
    - Viaje en quincena NO aprobada: se puede editar todo.
-   - Viaje en quincena aprobada/pagada: SOLO se puede editar el N.º de remisión (el resto queda bloqueado). */
+   - Viaje en quincena aprobada/pagada: SOLO se pueden editar la remisión, la remesa y el peso (el resto queda bloqueado). */
 var EDIT_VIAJE_ID = null;
 var CAMPOS_VIAJE = ["vFecha","vConductor","vVehiculo","vRuta","vHora","vCantidad","vObs"];
 
@@ -1391,6 +1405,7 @@ function editarViaje(id){
   document.getElementById("vRuta").value = v.rutaCodigo;
   document.getElementById("vHora").value = v.hora || "";
   document.getElementById("vRemision").value = v.remision || "";
+  document.getElementById("vRemesa").value = v.remesa || "";
   document.getElementById("vCantidad").value = v.cantidad;
   document.getElementById("vPeso").value = (v.peso===undefined||v.peso===null) ? "" : v.peso;
   document.getElementById("vObs").value = v.observacion || "";
@@ -1399,10 +1414,10 @@ function editarViaje(id){
   var bloqueado = isQuincenaLocked(v.conductorId, v.fecha);
   CAMPOS_VIAJE.forEach(function(f){ document.getElementById(f).disabled = bloqueado; });
   document.getElementById("tituloFormViaje").textContent = "Editar viaje";
-  document.getElementById("btnGuardarViaje").textContent = bloqueado ? "Guardar remisión" : "Guardar cambios";
+  document.getElementById("btnGuardarViaje").textContent = bloqueado ? "Guardar remisión, remesa y peso" : "Guardar cambios";
   document.getElementById("btnCancelarEdicionViaje").style.display = "";
   document.getElementById("viajeAlert").innerHTML = bloqueado
-    ? '<div class="callout warn">Este viaje pertenece a una quincena ya aprobada: solo puedes agregar o modificar el <b>N.º de remisión</b> y el <b>peso</b>. Los demás datos están bloqueados.</div>'
+    ? '<div class="callout warn">Este viaje pertenece a una quincena ya aprobada: solo puedes agregar o modificar la <b>remisión del proveedor</b>, la <b>remesa de transporte</b> y el <b>peso</b>. Los demás datos están bloqueados.</div>'
     : '<div class="callout info">Estás editando un viaje. Modifica los datos y pulsa «Guardar cambios».</div>';
   document.getElementById("vRemision").focus();
   window.scrollTo({top:0, behavior:"smooth"});
@@ -1415,6 +1430,7 @@ function salirEdicionViaje(){
   document.getElementById("btnGuardarViaje").textContent = "Registrar viaje";
   document.getElementById("btnCancelarEdicionViaje").style.display = "none";
   document.getElementById("vRemision").value = "";
+  document.getElementById("vRemesa").value = "";
   document.getElementById("vPeso").value = "";
   document.getElementById("vObs").value = "";
   document.getElementById("vCantidad").value = 1;
@@ -1432,6 +1448,7 @@ function guardarEdicionViaje(){
   if(!v){ salirEdicionViaje(); return; }
   var remision = (document.getElementById("vRemision").value || "").trim();
   if(!remision){ alertBox.innerHTML = '<div class="callout danger">Escribe el número de la remisión del proveedor.</div>'; return; }
+  var remesa = (document.getElementById("vRemesa").value || "").trim();
   var pesoR = leerPesoViaje(alertBox); if(!pesoR.ok) return;
   var norm = remision.toLowerCase();
   var remDup = DB.viajes.filter(function(x){ return x.id!==v.id && (x.remision||"").trim().toLowerCase()===norm; })[0];
@@ -1439,20 +1456,22 @@ function guardarEdicionViaje(){
     var cDup = conductorById(remDup.conductorId);
     if(!confirm("La remisión "+remision+" ya está registrada ("+remDup.fecha+(remDup.hora?" "+remDup.hora:"")+", "+(cDup?cDup.nombre:remDup.conductorId)+"). ¿Deseas guardarla de todas formas?")) return;
   }
+  if(!confirmaRemesaDup(remesa, v.id)) return;
   var qk = quincenaDeFecha(v.fecha) ? quincenaDeFecha(v.fecha).key : "";
 
-  /* Quincena aprobada: SOLO cambian la remisión y el peso (datos informativos), nada más. */
+  /* Quincena aprobada: SOLO cambian la remisión, la remesa y el peso (datos informativos), nada más. */
   if(isQuincenaLocked(v.conductorId, v.fecha)){
-    var antes = v.remision || "", pesoAntes = (v.peso===undefined||v.peso===null) ? "" : v.peso;
-    if(antes === remision && String(pesoAntes) === String(pesoR.val)){ alertBox.innerHTML = '<div class="callout warn">No hay cambios: la remisión y el peso son los mismos.</div>'; return; }
+    var antes = v.remision || "", remesaAntes = v.remesa || "", pesoAntes = (v.peso===undefined||v.peso===null) ? "" : v.peso;
+    if(antes === remision && remesaAntes === remesa && String(pesoAntes) === String(pesoR.val)){ alertBox.innerHTML = '<div class="callout warn">No hay cambios: la remisión, la remesa y el peso son los mismos.</div>'; return; }
     var camb = [];
     if(antes !== remision) camb.push("remisión: "+(antes||"(vacía)")+" → "+remision);
+    if(remesaAntes !== remesa) camb.push("remesa: "+(remesaAntes||"(vacía)")+" → "+(remesa||"(vacía)"));
     if(String(pesoAntes) !== String(pesoR.val)) camb.push("peso (kg): "+(pesoAntes===""?"(vacío)":pesoAntes)+" → "+(pesoR.val===""?"(vacío)":pesoR.val));
-    v.remision = remision; v.peso = pesoR.val;
-    logHistorial("viaje", v.id, "remisión/peso (quincena aprobada)", "", camb.join(" | "), "Se agregó/modificó la remisión o el peso de un viaje de quincena aprobada", qk, v.conductorId);
+    v.remision = remision; v.remesa = remesa; v.peso = pesoR.val;
+    logHistorial("viaje", v.id, "remisión/remesa/peso (quincena aprobada)", "", camb.join(" | "), "Se agregó/modificó la remisión, la remesa o el peso de un viaje de quincena aprobada", qk, v.conductorId);
     saveDB();
     salirEdicionViaje();
-    alertBox.innerHTML = '<div class="callout ok">✔ Remisión y peso guardados. Ningún otro dato del viaje fue modificado.</div>';
+    alertBox.innerHTML = '<div class="callout ok">✔ Remisión, remesa y peso guardados. Ningún otro dato del viaje fue modificado.</div>';
     renderViajesRecientes(); renderConsolidados(); renderAnualDashboard();
     return;
   }
@@ -1474,10 +1493,10 @@ function guardarEdicionViaje(){
   var cambios = [];
   function ch(nombre, a, b){ if(String(a)!==String(b)) cambios.push(nombre+": "+a+" → "+b); }
   ch("fecha", v.fecha, fecha); ch("conductor", v.conductorId, conductorId); ch("vehículo", v.vehiculo, vehiculo);
-  ch("ruta", v.rutaCodigo, rutaCod); ch("hora", v.hora||"", hora); ch("remisión", v.remision||"", remision);
+  ch("ruta", v.rutaCodigo, rutaCod); ch("hora", v.hora||"", hora); ch("remisión", v.remision||"", remision); ch("remesa", v.remesa||"", remesa);
   ch("cantidad", v.cantidad, cantidad); ch("observación", v.observacion||"", obs); ch("peso (kg)", (v.peso===undefined||v.peso===null)?"":v.peso, pesoR.val);
   if(!cambios.length){ alertBox.innerHTML = '<div class="callout warn">No hay cambios para guardar.</div>'; return; }
-  v.fecha=fecha; v.conductorId=conductorId; v.vehiculo=vehiculo; v.rutaCodigo=rutaCod; v.hora=hora; v.remision=remision;
+  v.fecha=fecha; v.conductorId=conductorId; v.vehiculo=vehiculo; v.rutaCodigo=rutaCod; v.hora=hora; v.remision=remision; v.remesa=remesa;
   v.cantidad=cantidad; v.peso=pesoR.val; v.valorUnitario=valorUnit; v.total=total; v.observacion=obs;
   logHistorial("viaje", v.id, "edición", "", cambios.join(" | "), "", quincenaDeFecha(fecha)?quincenaDeFecha(fecha).key:"", conductorId);
   saveDB();
@@ -1552,11 +1571,11 @@ function renderViajesRecientes(){
   document.getElementById("rTituloNota").textContent = filtrando ? "(según el filtro)" : "(los 40 más recientes)";
   var tv = todos.reduce(function(a,v){ return a+(Number(v.cantidad)||0); },0), tt = todos.reduce(function(a,v){ return a+(Number(v.total)||0); },0);
   document.getElementById("rResumen").textContent = filtrando ? (rows.length+" registro(s) · "+tv+" viaje(s) · total "+fmt(tt)) : "Elige año, mes o conductor para ver todos los viajes de ese periodo.";
-  if(rows.length===0){ tbody.innerHTML = '<tr class="empty-row"><td colspan="12">'+(filtrando?"No hay viajes para este filtro.":"Aún no hay viajes registrados.")+'</td></tr>'; return; }
+  if(rows.length===0){ tbody.innerHTML = '<tr class="empty-row"><td colspan="13">'+(filtrando?"No hay viajes para este filtro.":"Aún no hay viajes registrados.")+'</td></tr>'; return; }
   tbody.innerHTML = rows.map(function(v){
     var c = conductorById(v.conductorId);
     var r = rutaByCodigo(v.rutaCodigo);
-    return '<tr><td>'+v.fecha+'</td><td>'+(v.hora||"—")+'</td><td class="txt">'+(c?c.nombre:v.conductorId)+'</td><td>'+v.vehiculo+'</td><td class="txt">'+(r?r.nombre:v.rutaCodigo)+'</td><td>'+(v.remision?escHtml(v.remision):"—")+'</td><td>'+v.cantidad+'</td><td>'+(Number(v.peso)>0?Number(v.peso).toLocaleString("es-CO"):"—")+'</td><td>'+fmt(v.valorUnitario)+'</td><td>'+fmt(v.total)+'</td><td class="txt">'+(v.observacion||"")+'</td><td style="white-space:nowrap;"><button class="btn sm" onclick="editarViaje(\''+v.id+'\')">Editar</button> <button class="btn sm danger" onclick="eliminarViaje(\''+v.id+'\')">Eliminar</button></td></tr>';
+    return '<tr><td>'+v.fecha+'</td><td>'+(v.hora||"—")+'</td><td class="txt">'+(c?c.nombre:v.conductorId)+'</td><td>'+v.vehiculo+'</td><td class="txt">'+(r?r.nombre:v.rutaCodigo)+'</td><td>'+(v.remision?escHtml(v.remision):"—")+'</td><td>'+(v.remesa?escHtml(v.remesa):"—")+'</td><td>'+v.cantidad+'</td><td>'+(Number(v.peso)>0?Number(v.peso).toLocaleString("es-CO"):"—")+'</td><td>'+fmt(v.valorUnitario)+'</td><td>'+fmt(v.total)+'</td><td class="txt">'+(v.observacion||"")+'</td><td style="white-space:nowrap;"><button class="btn sm" onclick="editarViaje(\''+v.id+'\')">Editar</button> <button class="btn sm danger" onclick="eliminarViaje(\''+v.id+'\')">Eliminar</button></td></tr>';
   }).join("");
 }
 
@@ -1618,8 +1637,8 @@ function renderConsolidados(){
   var tdet = document.querySelector("#tablaDetalleFiltrado tbody");
   tdet.innerHTML = rows.length ? rows.slice().sort(function(a,b){return a.fecha.localeCompare(b.fecha);}).map(function(v){
     var c = conductorById(v.conductorId); var r = rutaByCodigo(v.rutaCodigo);
-    return '<tr><td>'+v.fecha+'</td><td>'+(v.hora||"—")+'</td><td class="txt">'+(c?c.nombre:v.conductorId)+'</td><td>'+v.vehiculo+'</td><td class="txt">'+(r?r.nombre:v.rutaCodigo)+'</td><td>'+(v.remision?escHtml(v.remision):"—")+'</td><td>'+v.cantidad+'</td><td>'+fmt(v.total)+'</td><td><button class="btn sm" onclick="editarViaje(\''+v.id+'\')">Editar</button></td></tr>';
-  }).join("") : '<tr class="empty-row"><td colspan="9">Sin datos para este filtro.</td></tr>';
+    return '<tr><td>'+v.fecha+'</td><td>'+(v.hora||"—")+'</td><td class="txt">'+(c?c.nombre:v.conductorId)+'</td><td>'+v.vehiculo+'</td><td class="txt">'+(r?r.nombre:v.rutaCodigo)+'</td><td>'+(v.remision?escHtml(v.remision):"—")+'</td><td>'+(v.remesa?escHtml(v.remesa):"—")+'</td><td>'+v.cantidad+'</td><td>'+fmt(v.total)+'</td><td><button class="btn sm" onclick="editarViaje(\''+v.id+'\')">Editar</button></td></tr>';
+  }).join("") : '<tr class="empty-row"><td colspan="10">Sin datos para este filtro.</td></tr>';
 }
 
 function guardarPrestamo(){
@@ -2356,7 +2375,7 @@ function libroDesde(hojas){
 function viajesAFilas(lista){
   return lista.map(function(v){
     var c=conductorById(v.conductorId); var r=rutaByCodigo(v.rutaCodigo);
-    return {Fecha:v.fecha, Hora:v.hora||"", Conductor:c?c.nombre:v.conductorId, Vehiculo:v.vehiculo, Ruta:r?r.nombre:v.rutaCodigo, "Remision proveedor":v.remision||"", Viajes:v.cantidad, "Peso (kg)":(Number(v.peso)>0?Number(v.peso):""), "Valor unitario":v.valorUnitario, Total:v.total, Observacion:v.observacion||""};
+    return {Fecha:v.fecha, Hora:v.hora||"", Conductor:c?c.nombre:v.conductorId, Vehiculo:v.vehiculo, Ruta:r?r.nombre:v.rutaCodigo, "Remision proveedor":v.remision||"", "Remesa transporte":v.remesa||"", Viajes:v.cantidad, "Peso (kg)":(Number(v.peso)>0?Number(v.peso):""), "Valor unitario":v.valorUnitario, Total:v.total, Observacion:v.observacion||""};
   });
 }
 function exportarRegistro(){
@@ -3458,7 +3477,7 @@ function renderConciliacion(){
     if(filtro==="otro" && x.estado!=="otro") return false;
     if(buscar){
       var c = conductorById(x.v.conductorId);
-      var txt = [x.v.remision, x.batch, x.v.vehiculo, c?c.nombre:""].join(" ").toLowerCase();
+      var txt = [x.v.remision, x.v.remesa||"", x.batch, x.v.vehiculo, c?c.nombre:""].join(" ").toLowerCase();
       if(txt.indexOf(buscar)<0) return false;
     }
     return true;
@@ -4062,16 +4081,16 @@ function cruceCargar(inp){
   rd.onload=function(e){ try{
     var wb=XLSX.read(new Uint8Array(e.target.result),{type:"array"}), best=null;
     wb.SheetNames.forEach(function(n){ if(best) return; var rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:""});
-      for(var i=0;i<Math.min(rows.length,40);i++){ if(rows[i].some(function(c){ return concNormTexto(c).indexOf("remision")>=0; })){ best={rows:rows,hdr:i}; break; } } });
+      for(var i=0;i<Math.min(rows.length,40);i++){ if(rows[i].some(function(c){ var x=concNormTexto(c); return x.indexOf("remesa")>=0||x.indexOf("remision")>=0; })){ best={rows:rows,hdr:i}; break; } } });
     if(!best){ var n0=wb.SheetNames[0]; best={rows:XLSX.utils.sheet_to_json(wb.Sheets[n0],{header:1,raw:true,defval:""}),hdr:0}; }
     CRU.rows=best.rows; CRU.hdr=best.hdr; CRU.man={};
     var H=CRU.rows[CRU.hdr]||[], opts=H.map(function(h,i){ return '<option value="'+i+'">'+escHtml(String(h||("Columna "+(i+1))))+'</option>'; }).join("");
     var sr=document.getElementById("cruColRem"), sp=document.getElementById("cruColPeso"); sr.innerHTML=opts; sp.innerHTML=opts;
-    var iR=H.findIndex(function(h){ return concNormTexto(h).indexOf("remision")>=0; });
+    var iR=H.findIndex(function(h){ return concNormTexto(h).indexOf("remesa")>=0; });
     var iP=H.findIndex(function(h){ var t=concNormTexto(h); return t.indexOf("peso")>=0 && t.indexOf("neto")>=0; }); if(iP<0) iP=H.findIndex(function(h){ return concNormTexto(h).indexOf("peso")>=0; });
     if(iR>=0) sr.value=iR; if(iP>=0) sp.value=iP;
     document.getElementById("cruCols").style.display="";
-    if(iR<0||iP<0) cruMsg("No pude identificar automáticamente las columnas: elige la de remisión y la de peso.","warn"); else cruMsg("");
+    if(iR<0||iP<0) cruMsg("No pude identificar automáticamente las columnas: elige la de remesa de transporte y la de peso.","warn"); else cruMsg("");
     cruceRender();
   }catch(err){ cruMsg("No se pudo leer el archivo: "+escHtml(err.message)); } };
   rd.readAsArrayBuffer(f);
@@ -4084,32 +4103,41 @@ function cruceCalc(){
   var tol=Math.abs(Number(document.getElementById("cruTol").value))||0;
   var kgB=(document.getElementById("facUnidad").value==="kg"), kgE=(document.getElementById("cruUnidadExt").value==="kg");
   var iR=+document.getElementById("cruColRem").value, iP=+document.getElementById("cruColPeso").value;
-  var ext={}; for(var i=CRU.hdr+1;i<CRU.rows.length;i++){ var row=CRU.rows[i], rem=String(row[iR]==null?"":row[iR]).trim(), pe=cruNum(row[iP]); if(!rem||isNaN(pe)) continue;
-    var k=concNormRem(rem); ext[k]=(ext[k]||0)+pe*(kgE?1:1000); }
-  /* Viajes del Registro diario, indexados por número de remesa/remisión (un viaje puede traer varias separadas por guion) */
+  /* Archivo externo indexado por número de REMESA DE TRANSPORTE */
+  var ext={}, extTxt={}; for(var i=CRU.hdr+1;i<CRU.rows.length;i++){ var row=CRU.rows[i], rem=String(row[iR]==null?"":row[iR]).trim(), pe=cruNum(row[iP]); if(!rem||isNaN(pe)) continue;
+    var k=concNormRem(rem); ext[k]=(ext[k]||0)+pe*(kgE?1:1000); extTxt[k]=rem; }
+  /* Remesas registradas en viajes (para detectar remesas repetidas y remesas del externo sin viaje) */
+  var porRemesa={}; (DB.viajes||[]).forEach(function(v){ var k=concNormRem(v.remesa); if(k) (porRemesa[k]=porRemesa[k]||[]).push(v); });
+  /* Viajes del Registro diario, indexados por número de remisión del proveedor (un viaje puede traer varias separadas por guion) */
   var reg={}, nPartesDe={};
   (DB.viajes||[]).forEach(function(v){ var ps=cruPartes(v); nPartesDe[v.id]=ps.length; ps.forEach(function(p){ (reg[p.k]=reg[p.k]||[]).push(v); }); });
   var filas=facFilasQuincena(q).map(function(x){ var f=x.f, pb=Number(f.peso); pb=isNaN(pb)?0:pb*(kgB?1:1000);
-    var e=ext[concNormRem(f.rem)], vs=reg[concNormRem(f.rem)]||[], v=vs[0], pr=null;
+    var vs=reg[concNormRem(f.rem)]||[], v=vs[0], pr=null;   /* Registro ↔ Batch por remisión del proveedor */
     if(v){ var pv=Number(v.peso); pr=(v.peso===""||v.peso==null||isNaN(pv))?null:pv; }
-    return {key:f.batch+"|"+f.rem,batch:String(f.batch),rem:f.rem,k:concNormRem(f.rem),fecha:x.fecha,ruta:(f.origen||"")+" → "+(f.destino||""),pb:Math.round(pb),pe:e==null?null:Math.round(e),adj:0,man:false,exceso:pb>L,
+    var remesa=v?String(v.remesa||"").trim():"", kRm=concNormRem(remesa), e=kRm?ext[kRm]:undefined;   /* Registro ↔ externo por remesa de transporte */
+    return {key:f.batch+"|"+f.rem,batch:String(f.batch),rem:f.rem,k:concNormRem(f.rem),remesa:remesa,nRemesa:kRm?(porRemesa[kRm]||[]).length:0,fecha:x.fecha,ruta:(f.origen||"")+" → "+(f.destino||""),pb:Math.round(pb),pe:e==null?null:Math.round(e),adj:0,man:false,exceso:pb>L,
       v:v||null,nReg:vs.length,pr:pr==null?null:Math.round(pr),nPartes:v?(nPartesDe[v.id]||1):0,regBase:Math.round(pb)}; });
   /* Si un viaje trae 2+ remisiones, su peso registrado es uno solo: se compara contra la suma del Batch de todas sus remisiones */
   var pbPorK={}; filas.forEach(function(r){ pbPorK[r.k]=(pbPorK[r.k]||0)+r.pb; });
   filas.forEach(function(r){
     if(r.v && r.nPartes>1){ r.regBase=cruPartes(r.v).reduce(function(a,p){ return a+(pbPorK[p.k]||0); },0); }
     r.difRB=(r.pr==null)?null:r.pr-r.regBase;
-    r.difBE=(r.pe==null)?null:r.pb-r.pe;
+    /* El externo trae el peso del viaje completo (una remesa por viaje): si el viaje tiene 2+ remisiones se compara contra la suma del Batch */
+    r.difBE=(r.pe==null)?null:r.regBase-r.pe;
+    r.peAsig=(r.nPartes>1)?null:r.pe;
     var m=[];
-    if(!r.v) m.push("Sin viaje registrado con esta remesa");
+    if(!r.v) m.push("Sin viaje registrado con esta remisión del proveedor");
     else if(r.pr==null) m.push("Viaje sin peso registrado");
     else if(Math.abs(r.difRB)>tol) m.push("Registro ≠ Batch");
-    if(r.pe==null) m.push("Sin dato en archivo externo");
+    if(!r.v) m.push("Sin remesa (no hay viaje)");
+    else if(!r.remesa) m.push("Viaje sin remesa de transporte registrada");
+    else if(r.pe==null) m.push("Remesa "+r.remesa+" no está en el archivo externo");
     else if(Math.abs(r.difBE)>tol) m.push("Batch ≠ externo");
-    if(r.v && r.pr!=null && r.pe!=null && r.nPartes<=1 && Math.abs(r.pr-r.pe)>tol && Math.abs(r.difRB)<=tol && Math.abs(r.difBE)<=tol) m.push("Registro ≠ externo");
-    if(r.nReg>1) m.push("Remesa repetida en el registro ("+r.nReg+")");
+    if(r.v && r.pr!=null && r.pe!=null && Math.abs(r.pr-r.pe)>tol) m.push("Registro ≠ externo");
+    if(r.nReg>1) m.push("Remisión repetida en el registro ("+r.nReg+")");
+    if(r.nRemesa>1) m.push("Remesa repetida en el registro ("+r.nRemesa+")");
     r.motivos=m; r.est=m.length?(( !r.v || r.pr==null || r.pe==null )?"falta":"dif"):"ok";
-    if(r.est==="falta" && m.some(function(t){ return t==="Registro ≠ Batch"||t==="Batch ≠ externo"; })) r.est="dif";
+    if(r.est==="falta" && m.some(function(t){ return t==="Registro ≠ Batch"||t==="Batch ≠ externo"||t==="Registro ≠ externo"; })) r.est="dif";
   });
   var grupos={};
   filas.forEach(function(r){ (grupos[r.batch]=grupos[r.batch]||{batch:r.batch,filas:[],total:0}).filas.push(r); grupos[r.batch].total+=r.pb; });
@@ -4117,11 +4145,13 @@ function cruceCalc(){
     g.filas.forEach(function(r){ if(CRU.man.hasOwnProperty(r.key)){ r.adj=CRU.man[r.key]; r.man=true; pool-=r.adj; } else { r.adj=Math.min(r.pb,L); autos.push(r); } });
     var ex=pool-autos.reduce(function(a,r){return a+r.adj;},0);
     if(ex>0){ /* reparte el excedente: primero a viajes cuyo peso externo es mayor, luego a cualquiera con espacio */
-      autos.filter(function(r){return r.pe!=null&&r.pe>r.adj;}).sort(function(a,b){return (b.pe-b.adj)-(a.pe-a.adj);}).forEach(function(r){ var a=Math.min(L-r.adj,r.pe-r.adj,ex); if(a>0){ r.adj+=a; ex-=a; } });
+      autos.filter(function(r){return r.peAsig!=null&&r.peAsig>r.adj;}).sort(function(a,b){return (b.peAsig-b.adj)-(a.peAsig-a.adj);}).forEach(function(r){ var a=Math.min(L-r.adj,r.peAsig-r.adj,ex); if(a>0){ r.adj+=a; ex-=a; } });
       autos.slice().sort(function(a,b){return (L-b.adj)-(L-a.adj);}).forEach(function(r){ var a=Math.min(L-r.adj,ex); if(a>0){ r.adj+=a; ex-=a; } });
     } else if(ex<0){ autos.slice().sort(function(a,b){return b.adj-a.adj;}).forEach(function(r){ var a=Math.min(r.adj,-ex); r.adj-=a; ex+=a; }); }
     g.sinAsignar=Math.max(0,ex); g.ajustado=g.filas.reduce(function(a,r){return a+r.adj;},0); });
-  return {L:L,tol:tol,filas:filas,grupos:grupos};
+  /* Remesas del archivo externo que no corresponden a ningún viaje registrado */
+  var extSinViaje=Object.keys(ext).filter(function(k){ return !porRemesa[k]; }).map(function(k){ return {remesa:extTxt[k],pe:Math.round(ext[k])}; });
+  return {L:L,tol:tol,filas:filas,grupos:grupos,extSinViaje:extSinViaje};
 }
 function cruceRender(){
   var C=CRU.calc=cruceCalc(), T=document.getElementById("cruTabla"), S=document.getElementById("cruResumen");
@@ -4129,18 +4159,20 @@ function cruceRender(){
   if(!C.filas.length){ S.innerHTML=""; T.innerHTML='<p class="hint">No hay remisiones del Batch en el corte elegido.</p>'; return; }
   var sinExt=C.filas.filter(function(r){return r.pe==null;}).length, exc=C.filas.filter(function(r){return r.exceso;}).length;
   var nOk=C.filas.filter(function(r){return r.est==="ok";}).length, nDif=C.filas.filter(function(r){return r.est==="dif";}).length, nFalta=C.filas.filter(function(r){return r.est==="falta";}).length;
-  var sinReg=C.filas.filter(function(r){return !r.v;}).length, sinPesoReg=C.filas.filter(function(r){return r.v&&r.pr==null;}).length;
+  var sinReg=C.filas.filter(function(r){return !r.v;}).length, sinPesoReg=C.filas.filter(function(r){return r.v&&r.pr==null;}).length, sinRemesa=C.filas.filter(function(r){return r.v&&!r.remesa;}).length;
+  sinExt=C.filas.filter(function(r){return r.remesa&&r.pe==null;}).length;
   var gs=Object.keys(C.grupos).sort();
-  S.innerHTML='<div class="callout '+(nDif||nFalta?'warn':'ok')+'"><b>'+C.filas.length+' remesas del Batch</b> · <b style="color:#2E6B4C;">'+nOk+' concilian</b> (Registro = Batch = Externo, tolerancia '+cruKg(C.tol)+' kg) · <b style="color:#A3372B;">'+nDif+' con diferencia de peso</b> · '+nFalta+' con dato faltante ('+sinReg+' sin viaje en el Registro diario, '+sinPesoReg+' viaje(s) sin peso registrado, '+sinExt+' sin coincidencia en el archivo externo) · '+exc+' con peso de Batch por encima de '+cruKg(C.L)+' kg.</div>'+
+  S.innerHTML='<div class="callout '+(nDif||nFalta?'warn':'ok')+'"><b>'+C.filas.length+' remisiones del Batch</b> · <b style="color:#2E6B4C;">'+nOk+' concilian</b> (Registro = Batch = Externo, tolerancia '+cruKg(C.tol)+' kg) · <b style="color:#A3372B;">'+nDif+' con diferencia de peso</b> · '+nFalta+' con dato faltante ('+sinReg+' remisión(es) sin viaje en el Registro diario, '+sinPesoReg+' viaje(s) sin peso registrado, '+sinRemesa+' viaje(s) sin remesa de transporte, '+sinExt+' remesa(s) que no están en el archivo externo) · '+exc+' con peso de Batch por encima de '+cruKg(C.L)+' kg.</div>'+
+    (C.extSinViaje.length?'<div class="callout info">ℹ '+C.extSinViaje.length+' remesa(s) del archivo externo no corresponden a ningún viaje del Registro diario (pueden ser de otro periodo o faltar por registrar). Se listan en el Excel exportado.</div>':'')+
     '<div class="table-wrap"><table class="data"><thead><tr><th>Batch</th><th>Viajes</th><th>Total Batch (kg)</th><th>Total ajustado (kg)</th><th>Diferencia</th><th>Estado</th></tr></thead><tbody>'+
     gs.map(function(b){ var g=C.grupos[b], d=g.ajustado-g.total, ok=g.ajustado<=g.total;
       return '<tr><td><b>'+escHtml(b)+'</b></td><td>'+g.filas.length+'</td><td>'+cruKg(g.total)+'</td><td>'+cruKg(g.ajustado)+'</td><td>'+cruKg(d)+'</td><td class="txt">'+(g.sinAsignar>0?'<span class="pill rechazada">Quedan '+cruKg(g.sinAsignar)+' kg sin lugar (todos los viajes en el límite)</span>':(ok&&d===0?'<span class="pill aprobada">✔ Cuadra con el Batch</span>':'<span class="pill revision">Por debajo del total</span>'))+'</td></tr>'; }).join("")+'</tbody></table></div>';
   function dcol(d){ return d==null?'—':'<b style="color:'+(d===0?'inherit':(d>0?'#A3372B':'#2E6B4C'))+'">'+(d>0?'+':'')+cruKg(d)+'</b>'; }
-  T.innerHTML='<h3 style="margin-top:14px;">Detalle por remesa: Registro diario vs Batch vs archivo externo</h3><div class="table-wrap"><table class="data"><thead><tr><th>Batch</th><th>Remesa / Remisión</th><th>Fecha</th><th>Origen → Destino</th><th>Peso registro diario (kg)</th><th>Peso Batch (kg)</th><th>Peso externo (kg)</th><th>Dif. Registro − Batch</th><th>Dif. Batch − externo</th><th>Conciliación</th><th>¿Batch &gt; '+cruKg(C.L)+'?</th><th>Peso ajustado (kg, editable)</th><th>Ajuste</th></tr></thead><tbody>'+
+  T.innerHTML='<h3 style="margin-top:14px;">Detalle por viaje: Registro diario ↔ Batch (remisión) ↔ archivo externo (remesa)</h3><div class="table-wrap"><table class="data"><thead><tr><th>Batch</th><th>Remisión proveedor</th><th>Remesa transporte</th><th>Fecha</th><th>Origen → Destino</th><th>Peso registro diario (kg)</th><th>Peso Batch (kg)</th><th>Peso externo por remesa (kg)</th><th>Dif. Registro − Batch</th><th>Dif. Batch − externo</th><th>Conciliación</th><th>¿Batch &gt; '+cruKg(C.L)+'?</th><th>Peso ajustado (kg, editable)</th><th>Ajuste</th></tr></thead><tbody>'+
     C.filas.map(function(r,i){ var aj=r.adj-r.pb;
-      var regCell=!r.v?'<span class="pill rechazada">Sin viaje</span>':(r.pr==null?'<span class="pill revision">Sin peso</span>':cruKg(r.pr)+(r.nPartes>1?'<div class="hint" style="margin:2px 0 0;font-size:11px;">Viaje con '+r.nPartes+' remesas (peso total del viaje)</div>':''));
+      var regCell=!r.v?'<span class="pill rechazada">Sin viaje</span>':(r.pr==null?'<span class="pill revision">Sin peso</span>':cruKg(r.pr)+(r.nPartes>1?'<div class="hint" style="margin:2px 0 0;font-size:11px;">Viaje con '+r.nPartes+' remisiones (peso total del viaje)</div>':''));
       var est=r.est==="ok"?'<span class="pill aprobada">✔ Concilia</span>':'<span class="pill '+(r.est==="dif"?'rechazada':'revision')+'">'+(r.est==="dif"?'✖ Diferencia':'◐ Incompleta')+'</span><div class="hint" style="margin:2px 0 0;font-size:11px;">'+r.motivos.map(escHtml).join(' · ')+'</div>';
-      return '<tr><td>'+escHtml(r.batch)+'</td><td><b>'+escHtml(r.rem)+'</b></td><td>'+escHtml(r.fecha||"")+'</td><td class="txt">'+escHtml(r.ruta)+'</td><td>'+regCell+'</td><td>'+cruKg(r.pb)+'</td><td>'+(r.pe==null?'<span class="pill revision">Sin dato</span>':cruKg(r.pe))+'</td><td>'+dcol(r.difRB)+'</td><td>'+dcol(r.difBE)+'</td><td class="txt">'+est+'</td><td class="txt">'+(r.exceso?'<span class="pill rechazada">▲ Sí, excede</span>':'<span class="pill aprobada">No</span>')+'</td>'+
+      return '<tr><td>'+escHtml(r.batch)+'</td><td><b>'+escHtml(r.rem)+'</b></td><td>'+(!r.v?'—':(r.remesa?'<b>'+escHtml(r.remesa)+'</b>':'<span class="pill revision">Sin remesa</span>'))+'</td><td>'+escHtml(r.fecha||"")+'</td><td class="txt">'+escHtml(r.ruta)+'</td><td>'+regCell+'</td><td>'+cruKg(r.pb)+'</td><td>'+(r.pe==null?'<span class="pill revision">Sin dato</span>':cruKg(r.pe)+(r.nPartes>1?'<div class="hint" style="margin:2px 0 0;font-size:11px;">Peso total del viaje</div>':''))+'</td><td>'+dcol(r.difRB)+'</td><td>'+dcol(r.difBE)+'</td><td class="txt">'+est+'</td><td class="txt">'+(r.exceso?'<span class="pill rechazada">▲ Sí, excede</span>':'<span class="pill aprobada">No</span>')+'</td>'+
       '<td><input type="number" style="width:110px;" step="10" value="'+r.adj+'" onchange="cruceEditar('+i+',this)">'+(r.man?' <span class="pill revision" title="Corregido a mano">Manual</span>':'')+'</td><td>'+(aj===0?'—':(aj>0?'+':'')+cruKg(aj))+'</td></tr>'; }).join("")+'</tbody></table></div>';
 }
 function cruceEditar(i,inp){
@@ -4155,9 +4187,11 @@ function cruceEditar(i,inp){
 }
 function cruceExportar(){
   var C=CRU.calc; if(!C||!C.filas.length){ alert("Primero carga el archivo externo."); return; }
-  var det=C.filas.map(function(r){ return {Batch:r.batch,"Remesa / Remision":r.rem,Fecha:r.fecha||"","Origen-Destino":r.ruta,"Fecha viaje registrado":r.v?r.v.fecha:"","Peso registro diario (kg)":r.pr==null?"":r.pr,"Peso Batch (kg)":r.pb,"Peso externo (kg)":r.pe==null?"":r.pe,"Dif Registro-Batch (kg)":r.difRB==null?"":r.difRB,"Dif Batch-externo (kg)":r.difBE==null?"":r.difBE,"Conciliacion":r.est==="ok"?"CONCILIA":(r.est==="dif"?"DIFERENCIA":"INCOMPLETA"),"Observacion":r.motivos.join(" | "),"Batch excede limite":r.exceso?"SI":"NO","Peso ajustado (kg)":r.adj,"Ajuste (kg)":r.adj-r.pb,Manual:r.man?"SI":""}; });
+  var det=C.filas.map(function(r){ return {Batch:r.batch,"Remision proveedor":r.rem,"Remesa transporte":r.remesa||"",Fecha:r.fecha||"","Origen-Destino":r.ruta,"Fecha viaje registrado":r.v?r.v.fecha:"","Peso registro diario (kg)":r.pr==null?"":r.pr,"Peso Batch (kg)":r.pb,"Peso externo por remesa (kg)":r.pe==null?"":r.pe,"Dif Registro-Batch (kg)":r.difRB==null?"":r.difRB,"Dif Batch-externo (kg)":r.difBE==null?"":r.difBE,"Conciliacion":r.est==="ok"?"CONCILIA":(r.est==="dif"?"DIFERENCIA":"INCOMPLETA"),"Observacion":r.motivos.join(" | "),"Batch excede limite":r.exceso?"SI":"NO","Peso ajustado (kg)":r.adj,"Ajuste (kg)":r.adj-r.pb,Manual:r.man?"SI":""}; });
   var res=Object.keys(C.grupos).sort().map(function(b){ var g=C.grupos[b]; return {Batch:b,Viajes:g.filas.length,"Total Batch (kg)":g.total,"Total ajustado (kg)":g.ajustado,"Sin asignar (kg)":g.sinAsignar}; });
-  descargarLibro(libroDesde([hojaDesde("Cruce por viaje",det),hojaDesde("Resumen por batch",res)]),"cruce-batch-vs-externo-"+nowDateStr()+".xlsx");
+  var hojas=[hojaDesde("Cruce por viaje",det),hojaDesde("Resumen por batch",res)];
+  if(C.extSinViaje.length) hojas.push(hojaDesde("Externo sin viaje",C.extSinViaje.map(function(x){ return {"Remesa transporte":x.remesa,"Peso externo (kg)":x.pe}; })));
+  descargarLibro(libroDesde(hojas),"cruce-batch-vs-externo-"+nowDateStr()+".xlsx");
 }
 /* El cruce se recalcula al cambiar de corte o al refrescar Facturación */
 (function(){ var orig=renderFacturacion; renderFacturacion=function(){ orig.apply(this,arguments); if(CRU.rows.length) cruceRender(); };
