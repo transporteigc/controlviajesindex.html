@@ -283,7 +283,7 @@ body.rol-aprobador .solo-aprobador{display:inline-block;}
     <p class="eyebrow">Paso 1</p>
     <h2>Registro diario de viajes</h2>
     <p>Un conductor puede tener varias filas el mismo día — una por cada ruta distinta que haya recorrido. El valor unitario se toma de la tabla de rutas; el sistema avisa si el mismo conductor, vehículo, fecha y ruta ya fue registrado.</p>
-    <ol class="pasos"><li>Elige el conductor, el vehículo y la ruta del viaje.</li><li>Escribe la fecha, la hora, el número de remisión, la cantidad de viajes y, si lo tienes, el peso en kg.</li><li>Pulsa «Registrar viaje»: queda guardado y sincronizado solo.</li></ol>
+    <ol class="pasos"><li>Elige el conductor, el vehículo y la ruta del viaje.</li><li>Escribe la fecha, la hora, el número de remesa (remisión del proveedor), la cantidad de viajes y el peso en kg: con la remesa y el peso se concilia luego en «Facturación por corte» contra el Batch y el archivo externo.</li><li>Pulsa «Registrar viaje»: queda guardado y sincronizado solo.</li></ol>
   </div></div>
 
   <div class="card">
@@ -296,7 +296,7 @@ body.rol-aprobador .solo-aprobador{display:inline-block;}
     </div>
     <div class="grid4">
       <div class="field"><label for="vHora">Hora del viaje</label><input type="time" id="vHora"></div>
-      <div class="field"><label for="vRemision">N.º de remisión del proveedor</label><input type="text" id="vRemision" placeholder="Ej. 0012345" autocomplete="off"></div>
+      <div class="field"><label for="vRemision">N.º de remesa (remisión del proveedor)</label><input type="text" id="vRemision" placeholder="Ej. 0012345" autocomplete="off"></div>
       <div class="field"><label for="vCantidad">Cantidad de viajes</label><input type="number" id="vCantidad" min="1" step="1" value="1"></div>
       <div class="field"><label for="vPeso">Peso del viaje (kg)</label><input type="number" id="vPeso" min="0" step="1" placeholder="Ej. 34990 (opcional)"></div>
     </div>
@@ -320,7 +320,7 @@ body.rol-aprobador .solo-aprobador{display:inline-block;}
     <div class="hint" id="rResumen" style="margin:0 0 8px;"></div>
     <div class="btn-row"><button class="btn" onclick="limpiarFiltroRegistros()">Ver los 40 más recientes</button><button class="btn gold" onclick="exportarRegistro()">Exportar todos los viajes a Excel</button></div>
     <div class="table-wrap"><table class="data" id="tablaViajesRecientes">
-      <thead><tr><th>Fecha</th><th>Hora</th><th>Conductor</th><th>Vehículo</th><th>Ruta</th><th>Remisión</th><th>Viajes</th><th>Peso (kg)</th><th>Valor unit.</th><th>Total</th><th>Observación</th><th></th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Hora</th><th>Conductor</th><th>Vehículo</th><th>Ruta</th><th>Remesa / Remisión</th><th>Viajes</th><th>Peso (kg)</th><th>Valor unit.</th><th>Total</th><th>Observación</th><th></th></tr></thead>
       <tbody></tbody>
     </table></div>
   </div>
@@ -509,11 +509,12 @@ body.rol-aprobador .solo-aprobador{display:inline-block;}
 
   <div class="card" id="cardCruce">
     <h3>7. Cruce Batch vs archivo externo de control (peso por viaje)</h3>
-    <p class="hint" style="margin:0 0 8px;">Carga el archivo externo de control de la empresa (con número de remisión y peso). Se cruza remisión por remisión con el Batch del corte elegido arriba, se muestra la diferencia de peso y se propone un peso ajustado: ningún viaje puede pasar del límite y el total de cada número de batch nunca supera el total del Batch. Puedes corregir el peso ajustado a mano.</p>
-    <div class="grid3">
+    <p class="hint" style="margin:0 0 8px;">Carga el archivo externo de control de la empresa (con número de remisión y peso). Se cruza remesa por remesa con el Batch del corte elegido arriba <b>y con el peso que registraste en el «Registro diario de viajes»</b> (por número de remesa/remisión): ves los tres pesos lado a lado, las diferencias Registro − Batch y Batch − externo, y si la remesa concilia. Además se propone un peso ajustado: ningún viaje puede pasar del límite y el total de cada número de batch nunca supera el total del Batch. Puedes corregir el peso ajustado a mano.</p>
+    <div class="grid4">
       <div class="field"><label for="cruArchivo">Archivo externo (Excel/CSV)</label><input type="file" id="cruArchivo" accept=".xlsx,.xls,.csv" onchange="cruceCargar(this)"></div>
       <div class="field"><label for="cruLimite">Límite por viaje (kg)</label><input type="number" id="cruLimite" value="34990" step="10" onchange="cruceReset()"></div>
       <div class="field"><label for="cruUnidadExt">Unidad del peso en el archivo externo</label><select id="cruUnidadExt" onchange="cruceReset()"><option value="kg">Kilogramos</option><option value="ton">Toneladas</option></select></div>
+      <div class="field"><label for="cruTol">Tolerancia de conciliación (kg)</label><input type="number" id="cruTol" value="0" min="0" step="1" onchange="cruceReset()"></div>
     </div>
     <div class="grid3" id="cruCols" style="display:none;">
       <div class="field"><label for="cruColRem">Columna de remisión</label><select id="cruColRem" onchange="cruceReset()"></select></div>
@@ -4076,16 +4077,40 @@ function cruceCargar(inp){
   rd.readAsArrayBuffer(f);
 }
 function cruceReset(limpiar){ if(limpiar) CRU.man={}; cruceRender(); }
+function cruPartes(v){ var full=concNormRem(v.remision); if(!full) return []; if(CONC&&CONC.porRem&&CONC.porRem[full]) return [{rem:String(v.remision).trim(),k:full}]; return concPartesRem(v.remision); }
 function cruceCalc(){
   var q=facPeriodo(); if(!q||!CRU.rows.length) return null;
   var L=Number(document.getElementById("cruLimite").value)||34990;
+  var tol=Math.abs(Number(document.getElementById("cruTol").value))||0;
   var kgB=(document.getElementById("facUnidad").value==="kg"), kgE=(document.getElementById("cruUnidadExt").value==="kg");
   var iR=+document.getElementById("cruColRem").value, iP=+document.getElementById("cruColPeso").value;
   var ext={}; for(var i=CRU.hdr+1;i<CRU.rows.length;i++){ var row=CRU.rows[i], rem=String(row[iR]==null?"":row[iR]).trim(), pe=cruNum(row[iP]); if(!rem||isNaN(pe)) continue;
     var k=concNormRem(rem); ext[k]=(ext[k]||0)+pe*(kgE?1:1000); }
+  /* Viajes del Registro diario, indexados por número de remesa/remisión (un viaje puede traer varias separadas por guion) */
+  var reg={}, nPartesDe={};
+  (DB.viajes||[]).forEach(function(v){ var ps=cruPartes(v); nPartesDe[v.id]=ps.length; ps.forEach(function(p){ (reg[p.k]=reg[p.k]||[]).push(v); }); });
   var filas=facFilasQuincena(q).map(function(x){ var f=x.f, pb=Number(f.peso); pb=isNaN(pb)?0:pb*(kgB?1:1000);
-    var e=ext[concNormRem(f.rem)];
-    return {key:f.batch+"|"+f.rem,batch:String(f.batch),rem:f.rem,fecha:x.fecha,ruta:(f.origen||"")+" → "+(f.destino||""),pb:Math.round(pb),pe:e==null?null:Math.round(e),adj:0,man:false,exceso:pb>L}; });
+    var e=ext[concNormRem(f.rem)], vs=reg[concNormRem(f.rem)]||[], v=vs[0], pr=null;
+    if(v){ var pv=Number(v.peso); pr=(v.peso===""||v.peso==null||isNaN(pv))?null:pv; }
+    return {key:f.batch+"|"+f.rem,batch:String(f.batch),rem:f.rem,k:concNormRem(f.rem),fecha:x.fecha,ruta:(f.origen||"")+" → "+(f.destino||""),pb:Math.round(pb),pe:e==null?null:Math.round(e),adj:0,man:false,exceso:pb>L,
+      v:v||null,nReg:vs.length,pr:pr==null?null:Math.round(pr),nPartes:v?(nPartesDe[v.id]||1):0,regBase:Math.round(pb)}; });
+  /* Si un viaje trae 2+ remisiones, su peso registrado es uno solo: se compara contra la suma del Batch de todas sus remisiones */
+  var pbPorK={}; filas.forEach(function(r){ pbPorK[r.k]=(pbPorK[r.k]||0)+r.pb; });
+  filas.forEach(function(r){
+    if(r.v && r.nPartes>1){ r.regBase=cruPartes(r.v).reduce(function(a,p){ return a+(pbPorK[p.k]||0); },0); }
+    r.difRB=(r.pr==null)?null:r.pr-r.regBase;
+    r.difBE=(r.pe==null)?null:r.pb-r.pe;
+    var m=[];
+    if(!r.v) m.push("Sin viaje registrado con esta remesa");
+    else if(r.pr==null) m.push("Viaje sin peso registrado");
+    else if(Math.abs(r.difRB)>tol) m.push("Registro ≠ Batch");
+    if(r.pe==null) m.push("Sin dato en archivo externo");
+    else if(Math.abs(r.difBE)>tol) m.push("Batch ≠ externo");
+    if(r.v && r.pr!=null && r.pe!=null && r.nPartes<=1 && Math.abs(r.pr-r.pe)>tol && Math.abs(r.difRB)<=tol && Math.abs(r.difBE)<=tol) m.push("Registro ≠ externo");
+    if(r.nReg>1) m.push("Remesa repetida en el registro ("+r.nReg+")");
+    r.motivos=m; r.est=m.length?(( !r.v || r.pr==null || r.pe==null )?"falta":"dif"):"ok";
+    if(r.est==="falta" && m.some(function(t){ return t==="Registro ≠ Batch"||t==="Batch ≠ externo"; })) r.est="dif";
+  });
   var grupos={};
   filas.forEach(function(r){ (grupos[r.batch]=grupos[r.batch]||{batch:r.batch,filas:[],total:0}).filas.push(r); grupos[r.batch].total+=r.pb; });
   Object.keys(grupos).forEach(function(b){ var g=grupos[b], pool=g.total, autos=[];
@@ -4096,21 +4121,26 @@ function cruceCalc(){
       autos.slice().sort(function(a,b){return (L-b.adj)-(L-a.adj);}).forEach(function(r){ var a=Math.min(L-r.adj,ex); if(a>0){ r.adj+=a; ex-=a; } });
     } else if(ex<0){ autos.slice().sort(function(a,b){return b.adj-a.adj;}).forEach(function(r){ var a=Math.min(r.adj,-ex); r.adj-=a; ex+=a; }); }
     g.sinAsignar=Math.max(0,ex); g.ajustado=g.filas.reduce(function(a,r){return a+r.adj;},0); });
-  return {L:L,filas:filas,grupos:grupos};
+  return {L:L,tol:tol,filas:filas,grupos:grupos};
 }
 function cruceRender(){
   var C=CRU.calc=cruceCalc(), T=document.getElementById("cruTabla"), S=document.getElementById("cruResumen");
   if(!C){ T.innerHTML=""; S.innerHTML=""; return; }
   if(!C.filas.length){ S.innerHTML=""; T.innerHTML='<p class="hint">No hay remisiones del Batch en el corte elegido.</p>'; return; }
   var sinExt=C.filas.filter(function(r){return r.pe==null;}).length, exc=C.filas.filter(function(r){return r.exceso;}).length;
+  var nOk=C.filas.filter(function(r){return r.est==="ok";}).length, nDif=C.filas.filter(function(r){return r.est==="dif";}).length, nFalta=C.filas.filter(function(r){return r.est==="falta";}).length;
+  var sinReg=C.filas.filter(function(r){return !r.v;}).length, sinPesoReg=C.filas.filter(function(r){return r.v&&r.pr==null;}).length;
   var gs=Object.keys(C.grupos).sort();
-  S.innerHTML='<div class="callout '+(exc||sinExt?'warn':'ok')+'"><b>'+C.filas.length+' viajes</b> · '+exc+' con peso de Batch por encima de '+cruKg(C.L)+' kg · '+sinExt+' sin coincidencia en el archivo externo.</div>'+
+  S.innerHTML='<div class="callout '+(nDif||nFalta?'warn':'ok')+'"><b>'+C.filas.length+' remesas del Batch</b> · <b style="color:#2E6B4C;">'+nOk+' concilian</b> (Registro = Batch = Externo, tolerancia '+cruKg(C.tol)+' kg) · <b style="color:#A3372B;">'+nDif+' con diferencia de peso</b> · '+nFalta+' con dato faltante ('+sinReg+' sin viaje en el Registro diario, '+sinPesoReg+' viaje(s) sin peso registrado, '+sinExt+' sin coincidencia en el archivo externo) · '+exc+' con peso de Batch por encima de '+cruKg(C.L)+' kg.</div>'+
     '<div class="table-wrap"><table class="data"><thead><tr><th>Batch</th><th>Viajes</th><th>Total Batch (kg)</th><th>Total ajustado (kg)</th><th>Diferencia</th><th>Estado</th></tr></thead><tbody>'+
     gs.map(function(b){ var g=C.grupos[b], d=g.ajustado-g.total, ok=g.ajustado<=g.total;
       return '<tr><td><b>'+escHtml(b)+'</b></td><td>'+g.filas.length+'</td><td>'+cruKg(g.total)+'</td><td>'+cruKg(g.ajustado)+'</td><td>'+cruKg(d)+'</td><td class="txt">'+(g.sinAsignar>0?'<span class="pill rechazada">Quedan '+cruKg(g.sinAsignar)+' kg sin lugar (todos los viajes en el límite)</span>':(ok&&d===0?'<span class="pill aprobada">✔ Cuadra con el Batch</span>':'<span class="pill revision">Por debajo del total</span>'))+'</td></tr>'; }).join("")+'</tbody></table></div>';
-  T.innerHTML='<h3 style="margin-top:14px;">Detalle por viaje</h3><div class="table-wrap"><table class="data"><thead><tr><th>Batch</th><th>Remisión</th><th>Fecha</th><th>Origen → Destino</th><th>Peso Batch (kg)</th><th>Peso externo (kg)</th><th>Dif. Batch − externo</th><th>¿Batch &gt; '+cruKg(C.L)+'?</th><th>Peso ajustado (kg, editable)</th><th>Ajuste</th></tr></thead><tbody>'+
-    C.filas.map(function(r,i){ var dif=r.pe==null?null:r.pb-r.pe, aj=r.adj-r.pb;
-      return '<tr><td>'+escHtml(r.batch)+'</td><td>'+escHtml(r.rem)+'</td><td>'+escHtml(r.fecha||"")+'</td><td class="txt">'+escHtml(r.ruta)+'</td><td>'+cruKg(r.pb)+'</td><td>'+(r.pe==null?'<span class="pill revision">Sin dato</span>':cruKg(r.pe))+'</td><td>'+(dif==null?'—':'<b style="color:'+(dif===0?'inherit':(dif>0?'#A3372B':'#2E6B4C'))+'">'+(dif>0?'+':'')+cruKg(dif)+'</b>')+'</td><td class="txt">'+(r.exceso?'<span class="pill rechazada">▲ Sí, excede</span>':'<span class="pill aprobada">No</span>')+'</td>'+
+  function dcol(d){ return d==null?'—':'<b style="color:'+(d===0?'inherit':(d>0?'#A3372B':'#2E6B4C'))+'">'+(d>0?'+':'')+cruKg(d)+'</b>'; }
+  T.innerHTML='<h3 style="margin-top:14px;">Detalle por remesa: Registro diario vs Batch vs archivo externo</h3><div class="table-wrap"><table class="data"><thead><tr><th>Batch</th><th>Remesa / Remisión</th><th>Fecha</th><th>Origen → Destino</th><th>Peso registro diario (kg)</th><th>Peso Batch (kg)</th><th>Peso externo (kg)</th><th>Dif. Registro − Batch</th><th>Dif. Batch − externo</th><th>Conciliación</th><th>¿Batch &gt; '+cruKg(C.L)+'?</th><th>Peso ajustado (kg, editable)</th><th>Ajuste</th></tr></thead><tbody>'+
+    C.filas.map(function(r,i){ var aj=r.adj-r.pb;
+      var regCell=!r.v?'<span class="pill rechazada">Sin viaje</span>':(r.pr==null?'<span class="pill revision">Sin peso</span>':cruKg(r.pr)+(r.nPartes>1?'<div class="hint" style="margin:2px 0 0;font-size:11px;">Viaje con '+r.nPartes+' remesas (peso total del viaje)</div>':''));
+      var est=r.est==="ok"?'<span class="pill aprobada">✔ Concilia</span>':'<span class="pill '+(r.est==="dif"?'rechazada':'revision')+'">'+(r.est==="dif"?'✖ Diferencia':'◐ Incompleta')+'</span><div class="hint" style="margin:2px 0 0;font-size:11px;">'+r.motivos.map(escHtml).join(' · ')+'</div>';
+      return '<tr><td>'+escHtml(r.batch)+'</td><td><b>'+escHtml(r.rem)+'</b></td><td>'+escHtml(r.fecha||"")+'</td><td class="txt">'+escHtml(r.ruta)+'</td><td>'+regCell+'</td><td>'+cruKg(r.pb)+'</td><td>'+(r.pe==null?'<span class="pill revision">Sin dato</span>':cruKg(r.pe))+'</td><td>'+dcol(r.difRB)+'</td><td>'+dcol(r.difBE)+'</td><td class="txt">'+est+'</td><td class="txt">'+(r.exceso?'<span class="pill rechazada">▲ Sí, excede</span>':'<span class="pill aprobada">No</span>')+'</td>'+
       '<td><input type="number" style="width:110px;" step="10" value="'+r.adj+'" onchange="cruceEditar('+i+',this)">'+(r.man?' <span class="pill revision" title="Corregido a mano">Manual</span>':'')+'</td><td>'+(aj===0?'—':(aj>0?'+':'')+cruKg(aj))+'</td></tr>'; }).join("")+'</tbody></table></div>';
 }
 function cruceEditar(i,inp){
@@ -4125,7 +4155,7 @@ function cruceEditar(i,inp){
 }
 function cruceExportar(){
   var C=CRU.calc; if(!C||!C.filas.length){ alert("Primero carga el archivo externo."); return; }
-  var det=C.filas.map(function(r){ return {Batch:r.batch,Remision:r.rem,Fecha:r.fecha||"","Origen-Destino":r.ruta,"Peso Batch (kg)":r.pb,"Peso externo (kg)":r.pe==null?"":r.pe,"Dif Batch-externo (kg)":r.pe==null?"":r.pb-r.pe,"Batch excede limite":r.exceso?"SI":"NO","Peso ajustado (kg)":r.adj,"Ajuste (kg)":r.adj-r.pb,Manual:r.man?"SI":""}; });
+  var det=C.filas.map(function(r){ return {Batch:r.batch,"Remesa / Remision":r.rem,Fecha:r.fecha||"","Origen-Destino":r.ruta,"Fecha viaje registrado":r.v?r.v.fecha:"","Peso registro diario (kg)":r.pr==null?"":r.pr,"Peso Batch (kg)":r.pb,"Peso externo (kg)":r.pe==null?"":r.pe,"Dif Registro-Batch (kg)":r.difRB==null?"":r.difRB,"Dif Batch-externo (kg)":r.difBE==null?"":r.difBE,"Conciliacion":r.est==="ok"?"CONCILIA":(r.est==="dif"?"DIFERENCIA":"INCOMPLETA"),"Observacion":r.motivos.join(" | "),"Batch excede limite":r.exceso?"SI":"NO","Peso ajustado (kg)":r.adj,"Ajuste (kg)":r.adj-r.pb,Manual:r.man?"SI":""}; });
   var res=Object.keys(C.grupos).sort().map(function(b){ var g=C.grupos[b]; return {Batch:b,Viajes:g.filas.length,"Total Batch (kg)":g.total,"Total ajustado (kg)":g.ajustado,"Sin asignar (kg)":g.sinAsignar}; });
   descargarLibro(libroDesde([hojaDesde("Cruce por viaje",det),hojaDesde("Resumen por batch",res)]),"cruce-batch-vs-externo-"+nowDateStr()+".xlsx");
 }
