@@ -4244,6 +4244,16 @@ function siceConsultarRutaActual(forzar){
   var cod=document.getElementById("vRuta").value, f=document.getElementById("vFecha").value||nowDateStr();
   siceConsultarViaje({rutaCodigo:cod,fecha:f,cantidad:parseFloat(document.getElementById("vCantidad").value)||1},forzar);
 }
+function siceDiagnosticoHtml(diag){
+  if(!diag) return "";
+  var safe=escHtml(JSON.stringify(diag,null,2));
+  return '<details class="sice-diagnostico" style="margin-top:10px;"><summary style="cursor:pointer;font-weight:600;">Ver diagnóstico técnico de la consulta</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;padding:10px;background:#f6f7f8;border:1px solid #ddd;border-radius:8px;font-size:12px;">'+safe+'</pre></details>';
+}
+function siceErrorConDiagnostico(resp){
+  var e=new Error((resp&&resp.error)||"No fue posible completar la consulta.");
+  e.diagnostico=resp&&resp.diagnostico?resp.diagnostico:null;
+  return e;
+}
 function siceConsultarViaje(v,forzar){
   var box=document.getElementById("siceResultado"), r=rutaByCodigo(v.rutaCodigo), q=siceParams(v.rutaCodigo)||SICE_DEF, tr=r?siceTrayecto(r.nombre,q):{};
   if(!r||!tr.origen||!tr.destino){ box.innerHTML='<div class="callout warn">No pude leer origen y destino del nombre de la ruta. Usa el formato «Sitio de cargue Municipio - Sitio de descargue Municipio / Material» o escríbelos en Configuración → Parámetros SICE-TAC.</div>'; return; }
@@ -4254,7 +4264,7 @@ function siceConsultarViaje(v,forzar){
   var ctrl=new Promise(function(_,rej){ setTimeout(function(){ rej(new Error("Tiempo de espera agotado")); },90000); });
   var par=Object.assign({periodo:String(v.fecha).replace(/-/g,""),origen:tr.origen,destino:tr.destino,via:tr.via},SICE_FIJOS);
   Promise.race([enviarPostAppsScriptConRespuesta(Object.assign({accion:"sicetac_consultar"},par)),ctrl]).then(function(resp){
-    if(!resp||!resp.ok) throw new Error((resp&&resp.error)||"Respuesta vacía del módulo");
+    if(!resp||!resp.ok) throw siceErrorConDiagnostico(resp);
     if(resp.datos && resp.datos.requiereValidacionUsuario){
       siceMostrarValidacion(r,v,par,clave,resp.datos);
       return;
@@ -4262,7 +4272,7 @@ function siceConsultarViaje(v,forzar){
     siceProcesarResultadoSice(r,v,par,clave,resp.datos);
   }).catch(function(e){
     SICE_PENDING=null;
-    box.innerHTML='<div class="callout danger">No se pudo consultar el SICE-TAC: '+escHtml(e.message)+'. El viaje no se afectó. Puedes reintentar la consulta.</div>';
+    box.innerHTML='<div class="callout danger">No se pudo consultar el SICE-TAC: '+escHtml(e.message)+'. El viaje no se afectó. Puedes reintentar la consulta.</div>'+siceDiagnosticoHtml(e.diagnostico);
   });
 }
 
@@ -4296,8 +4306,8 @@ function siceEnviarValidacion(){
   box.innerHTML='<div class="callout info">Confirmación enviada. Recuperando el resultado del SICE-TAC…</div>';
   enviarPostAppsScriptConRespuesta({accion:"sicetac_validar",challengeId:pendiente.challengeId,validacion:respuesta})
     .then(function(resp){
-      if(!resp||!resp.ok) throw new Error((resp&&resp.error)||"No fue posible continuar la consulta.");
-      if(resp.datos&&resp.datos.requiereValidacionUsuario) throw new Error("El portal solicitó una nueva confirmación. Inicia nuevamente la consulta.");
+      if(!resp||!resp.ok) throw siceErrorConDiagnostico(resp);
+      if(resp.datos&&resp.datos.requiereValidacionUsuario) { var er=new Error("El portal solicitó una nueva confirmación. Revisa el diagnóstico."); er.diagnostico=resp.diagnostico||null; throw er; }
       SICE_PENDING=null;
       var r=rutaByCodigo(pendiente.rutaCodigo);
       var v={rutaCodigo:pendiente.rutaCodigo,fecha:pendiente.fecha,cantidad:pendiente.cantidad};
@@ -4305,7 +4315,7 @@ function siceEnviarValidacion(){
     })
     .catch(function(e){
       SICE_PENDING=null;
-      box.innerHTML='<div class="callout danger">No se pudo completar la consulta: '+escHtml(e.message)+'. Inicia nuevamente la consulta SICE-TAC.</div>';
+      box.innerHTML='<div class="callout danger">No se pudo completar la consulta: '+escHtml(e.message)+'. No se guardó ningún costo.</div>'+siceDiagnosticoHtml(e.diagnostico);
     });
 }
 function siceProcesarResultadoSice(r,v,par,clave,d){
