@@ -311,6 +311,13 @@ body.rol-aprobador .solo-aprobador{display:inline-block;}
     <p class="hint" id="sheetsEstadoRegistro">Google Sheets: cada registro se sincroniza automáticamente (ver estado en Configuración → Google Sheets).</p>
   </div>
 
+  <div class="card" id="siceCard">
+    <h3>📊 Validación SICE-TAC (Ministerio de Transporte)</h3>
+    <p class="hint" style="margin:0 0 8px;">Al registrar un viaje, el sistema consulta el SICE-TAC con los parámetros de la ruta (Configuración → Parámetros SICE-TAC) y muestra cuánto debería valer el viaje. La consulta se guarda por ruta y periodo (mes), así no se repite en cada viaje.</p>
+    <div class="btn-row"><button class="btn" onclick="siceConsultarRutaActual(true)">Consultar SICE-TAC de la ruta elegida</button><a class="btn" href="https://plc.mintransporte.gov.co/" target="_blank" rel="noopener">Abrir SICE-TAC oficial</a></div>
+    <div id="siceResultado"></div>
+  </div>
+
   <div class="card">
     <h3>Registros de viajes <span id="rTituloNota" style="font-weight:400;color:var(--slate);font-size:12px;">(los 40 más recientes)</span></h3>
     <div class="grid3">
@@ -951,6 +958,15 @@ body.rol-aprobador .solo-aprobador{display:inline-block;}
     </div>
     <div class="btn-row"><button class="btn primary" onclick="agregarRuta()">Agregar ruta</button></div>
   </div>
+  <div class="card">
+    <h3>Parámetros SICE-TAC por ruta</h3>
+    <p class="hint" style="margin:0 0 8px;">El sistema lee el origen y el destino del nombre de la ruta (formato «Sitio de cargue Municipio - Sitio de descargue Municipio / Material», ej. «Cantera Los Pioneros Ciénaga - Planta Argos Santa Marta / Grava») y busca el municipio en la lista del SICE-TAC. Solo llena las columnas de abajo si una ruta no se interpreta bien o quieres forzar un municipio. La vía, si se deja vacía, usa la primera que ofrece el SICE-TAC. El resto va fijo: Tractocamión tres ejes con semiremolque de tres ejes, CARGADO, VOLCO, Granel Sólido, 1 hora de cargue y 1 de descargue. El periodo y la suma de validación se llenan solos.</p>
+    <div class="table-wrap"><table class="data" id="tablaSiceCfg">
+      <thead><tr><th>Ruta</th><th>Origen (opcional)</th><th>Destino (opcional)</th><th>Vía (opcional)</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <div class="field" style="margin-top:10px;max-width:520px;"><label for="siceFuente">Dirección del módulo en Apps Script (acción «sicetac_consultar»)</label><input type="text" id="siceFuente" value="Usa la misma URL de Apps Script configurada arriba" disabled></div>
+  </div>
 </section>
 
 <section class="panel" id="panel-notas">
@@ -1365,6 +1381,7 @@ function guardarViaje(){
   renderViajesRecientes();
   renderConsolidados();
   renderAnualDashboard();
+  try{ siceConsultarViaje(nuevo); }catch(e){}
 }
 
 
@@ -4196,6 +4213,62 @@ function cruceExportar(){
 /* El cruce se recalcula al cambiar de corte o al refrescar Facturación */
 (function(){ var orig=renderFacturacion; renderFacturacion=function(){ orig.apply(this,arguments); if(CRU.rows.length) cruceRender(); };
   if(typeof TAB_REFRESH!=="undefined") TAB_REFRESH.facturacion=renderFacturacion; })();
+
+/* ===== Módulo SICE-TAC (consulta automática vía Apps Script, sin API de pago) ===== */
+var SICE_CFG_LS="igc_sicetac_cfg_v2", SICE_CACHE_LS="igc_sicetac_cache_v2";
+var SICE_CONFIGS=["Camión dos ejes - PBV mas de 10500 Kg","Camión dos ejes - Livianos PBV 9001-10500 Kg","Tractocamión dos ejes con semiremolque de dos ejes","Tractocamión dos ejes con semiremolque de tres ejes","Camión tres ejes","Tractocamión tres ejes con semiremolque de dos ejes","Tractocamión tres ejes con semiremolque de tres ejes","Volqueta dos ejes","Volqueta tres ejes","Volqueta cuatro ejes"];
+var SICE_CARROC=["VOLCO","ESTACAS","ESTIBAS","TANQUE","FURGON","PORTACONTENEDORES","TRAYLER","PLATAFORMA","FURGON REFRIGERADO"];
+var SICE_CARGAS=["Granel Sólido","General","Granel líquido","Contenedor cargado","Sin carga","Contenedor vacío","Carga Refrigerada"], SICE_COND=["CARGADO","VACIO"];
+var SICE_FIJOS={configuracion:"Tractocamión tres ejes con semiremolque de tres ejes",condicion:"CARGADO",carroceria:"VOLCO",carga:"Granel Sólido",horasCargue:1,horasDescargue:1};
+var SICE_DEF={origen:"",destino:"",via:""};
+var SICE_CAMPOS=[["costoTotal","Costo total del viaje","$"],["movilizacion","Costo de movilización","$"],["horasLogisticas","Costo de horas logísticas (tiempos de espera)","$"],["costoKm","Costo por kilómetro","$"],["costoTonKm","Costo por tonelada-kilómetro","$"],["distanciaKm","Distancia parametrizada","km"],["peajes","Peajes","$"]];
+function siceLeer(k){ try{ return JSON.parse(localStorage.getItem(k)||"{}")||{}; }catch(e){ return {}; } }
+function siceGuardar(k,o){ try{ localStorage.setItem(k,JSON.stringify(o)); }catch(e){} }
+function siceParams(cod){ var q=siceLeer(SICE_CFG_LS)[cod]; return q?Object.assign({},SICE_DEF,q):null; }
+function siceSetParam(cod,campo,val){ var c=siceLeer(SICE_CFG_LS); c[cod]=Object.assign({},SICE_DEF,c[cod]||{}); if(campo==="hCargue"||campo==="hDescargue") val=Math.max(1,parseFloat(val)||1); c[cod][campo]=val; siceGuardar(SICE_CFG_LS,c); }
+function siceOpts(arr,sel){ return arr.map(function(o){ return '<option'+(o===sel?' selected':'')+'>'+escHtml(o)+'</option>'; }).join(""); }
+function siceTrayecto(nombre,q){
+  var t=String(nombre||"").split("/")[0], m=/\s[-–—]\s/.exec(t), i=m?m.index:t.search(/[-–—]/), n=m?m[0].length:1;
+  var o=i>=0?t.slice(0,i).trim():"", d=i>=0?t.slice(i+n).trim():"";
+  return {origen:(q&&q.origen)||o, destino:(q&&q.destino)||d, via:(q&&q.via)||"", leidoOrigen:o, leidoDestino:d};
+}
+function siceRenderConfig(){
+  var tb=document.querySelector("#tablaSiceCfg tbody"); if(!tb) return;
+  tb.innerHTML=DB.rutas.filter(function(r){return r.estado!=="Inactivo";}).map(function(r){
+    var q=siceParams(r.codigo)||SICE_DEF, c=r.codigo, t=siceTrayecto(r.nombre,null);
+    function inp(f,ph,w){ return '<input type="text" style="width:'+w+';" value="'+escHtml(String(q[f]||""))+'" placeholder="'+escHtml(ph)+'" onchange="siceSetParam(\''+c+'\',\''+f+'\',this.value)">'; }
+    return '<tr><td class="txt">'+escHtml(r.nombre)+'</td><td>'+inp("origen",t.leidoOrigen||"—","230px")+'</td><td>'+inp("destino",t.leidoDestino||"—","230px")+'</td><td>'+inp("via","Primera disponible","200px")+'</td></tr>';
+  }).join("");
+}
+function siceConsultarRutaActual(forzar){
+  var cod=document.getElementById("vRuta").value, f=document.getElementById("vFecha").value||nowDateStr();
+  siceConsultarViaje({rutaCodigo:cod,fecha:f,cantidad:parseFloat(document.getElementById("vCantidad").value)||1},forzar);
+}
+function siceConsultarViaje(v,forzar){
+  var box=document.getElementById("siceResultado"), r=rutaByCodigo(v.rutaCodigo), q=siceParams(v.rutaCodigo)||SICE_DEF, tr=r?siceTrayecto(r.nombre,q):{};
+  if(!r||!tr.origen||!tr.destino){ box.innerHTML='<div class="callout warn">No pude leer origen y destino del nombre de la ruta. Usa el formato «Sitio de cargue Municipio - Sitio de descargue Municipio / Material» o escríbelos en Configuración → Parámetros SICE-TAC.</div>'; return; }
+  var mes=String(v.fecha).slice(0,7).replace("-",""), clave=[v.rutaCodigo,tr.origen,tr.destino,tr.via,mes].join("|");
+  var cache=siceLeer(SICE_CACHE_LS);
+  if(cache[clave]&&!forzar){ siceMostrar(r,v,cache[clave]); return; }
+  box.innerHTML='<div class="callout info">Consultando el SICE-TAC… (puede tardar unos segundos; el viaje ya quedó registrado)</div>';
+  var ctrl=new Promise(function(_,rej){ setTimeout(function(){ rej(new Error("Tiempo de espera agotado")); },90000); });
+  var par=Object.assign({periodo:String(v.fecha).replace(/-/g,""),origen:tr.origen,destino:tr.destino,via:tr.via},SICE_FIJOS);
+  Promise.race([enviarPostAppsScriptConRespuesta(Object.assign({accion:"sicetac_consultar"},par)),ctrl]).then(function(resp){
+    if(!resp||!resp.ok) throw new Error((resp&&resp.error)||"Respuesta vacía del módulo");
+    var d=resp.datos; d.fechaConsulta=nowDateStr()+" "+nowTimeStr(); var rs=d.resueltos||{}; d.parametros=Object.assign({},par,{origenSICETAC:rs.origen||"",destinoSICETAC:rs.destino||"",viaSICETAC:rs.via||""});
+    cache=siceLeer(SICE_CACHE_LS); cache[clave]=d; siceGuardar(SICE_CACHE_LS,cache); siceMostrar(r,v,d);
+  }).catch(function(e){
+    box.innerHTML='<div class="callout danger">No se pudo consultar el SICE-TAC automáticamente: '+escHtml(e.message)+'. El viaje no se afectó. Puedes reintentar con el botón de arriba o abrir el SICE-TAC oficial.</div>';
+  });
+}
+function siceMostrar(r,v,d){
+  var n=Number(v.cantidad)||1, tot=Number(d.costoTotal)||0;
+  var filas=SICE_CAMPOS.map(function(c){ var x=d[c[0]]; return '<tr><td class="txt">'+c[1]+'</td><td>'+(x==null||x===""?"—":(c[2]==="$"?fmt(Number(x)):Number(x).toLocaleString("es-CO")+" km"))+'</td></tr>'; }).join("");
+  var pr=d.parametros||{}, ptxt=Object.keys(pr).map(function(k){ return k+": "+pr[k]; }).join(" · ");
+  document.getElementById("siceResultado").innerHTML='<div class="callout info"><b>'+escHtml(r.nombre)+'</b> — flete SICE-TAC del viaje: <b>'+fmt(tot)+'</b>'+(n>1?' · × '+n+' viajes = <b>'+fmt(tot*n)+'</b>':'')+'</div><div class="table-wrap"><table class="data"><tbody>'+filas+'<tr><td class="txt">Fecha de consulta</td><td>'+escHtml(d.fechaConsulta||"—")+'</td></tr><tr><td class="txt">Parámetros utilizados</td><td class="txt">'+escHtml(ptxt)+'</td></tr></tbody></table></div>';
+}
+document.addEventListener("DOMContentLoaded",function(){ siceRenderConfig(); });
+document.addEventListener("click",function(e){ var b=e.target.closest&&e.target.closest('.tab-btn[data-tab="config"]'); if(b) siceRenderConfig(); });
 </script>
 </body>
 </html>
