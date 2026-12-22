@@ -2541,7 +2541,8 @@ function jsonpAppsScript(params){
     var cb = "__igc_jsonp_" + Date.now() + "_" + Math.random().toString(36).slice(2);
     var script = document.createElement("script");
     var done = false;
-    var timeout = setTimeout(function(){ finish(new Error("Tiempo de espera agotado al consultar Google Sheets")); }, 20000);
+    var timeoutMs = Number(params && params.__timeoutMs) || 20000;
+    var timeout = setTimeout(function(){ finish(new Error("Tiempo de espera agotado al consultar Apps Script")); }, timeoutMs);
 
     function cleanup(){
       clearTimeout(timeout);
@@ -2560,7 +2561,9 @@ function jsonpAppsScript(params){
       finish(new Error("No fue posible cargar la respuesta JSONP de Apps Script. Revisa que la URL /exec exista, que la implementación esté publicada como Aplicación web y que 'Quién tiene acceso' permita el acceso requerido."));
     };
 
-    var qs = Object.assign({}, params || {}, {key:key, prefix:cb, _t:Date.now()});
+    var qs = Object.assign({}, params || {});
+    delete qs.__timeoutMs;
+    Object.assign(qs, {key:key, prefix:cb, _t:Date.now()});
     var query = Object.keys(qs).map(function(k){ return encodeURIComponent(k)+"="+encodeURIComponent(qs[k]); }).join("&");
     script.src = activeUrl + (activeUrl.indexOf("?") === -1 ? "?" : "&") + query;
     document.head.appendChild(script);
@@ -4214,12 +4217,12 @@ function cruceExportar(){
 (function(){ var orig=renderFacturacion; renderFacturacion=function(){ orig.apply(this,arguments); if(CRU.rows.length) cruceRender(); };
   if(typeof TAB_REFRESH!=="undefined") TAB_REFRESH.facturacion=renderFacturacion; })();
 
-/* ===== Módulo SICE-TAC mediante navegador local controlado =====
-   El navegador local realiza la navegación real del portal oficial.
-   La validación humana se presenta al usuario y nunca se resuelve automáticamente.
+/* ===== Módulo SICE-TAC mediante Apps Script =====
+   La consulta se ejecuta desde el servidor central. No usa localhost,
+   agente Playwright ni instalaciones en cada computador. Si el portal
+   solicita validación humana, se presenta al usuario para respuesta manual.
 */
 var SICE_CFG_LS="igc_sicetac_cfg_v2", SICE_CACHE_LS="igc_sicetac_cache_v2", SICE_PENDING=null;
-var SICE_AGENT_URL="http://127.0.0.1:3217";
 var SICE_CONFIGS=["Camión dos ejes - PBV mas de 10500 Kg","Camión dos ejes - Livianos PBV 9001-10500 Kg","Tractocamión dos ejes con semiremolque de dos ejes","Tractocamión dos ejes con semiremolque de tres ejes","Camión tres ejes","Tractocamión tres ejes con semiremolque de dos ejes","Tractocamión tres ejes con semiremolque de tres ejes","Volqueta dos ejes","Volqueta tres ejes","Volqueta cuatro ejes"];
 var SICE_CARROC=["VOLCO","ESTACAS","ESTIBAS","TANQUE","FURGON","PORTACONTENEDORES","TRAYLER","PLATAFORMA","FURGON REFRIGERADO"];
 var SICE_CARGAS=["Granel Sólido","General","Granel líquido","Contenedor cargado","Sin carga","Contenedor vacío","Carga Refrigerada"], SICE_COND=["CARGADO","VACIO"];
@@ -4253,51 +4256,35 @@ function siceDiagnosticoHtml(diag){
   var safe=escHtml(typeof diag==="string"?diag:JSON.stringify(diag,null,2));
   return '<details class="sice-diagnostico" style="margin-top:10px;"><summary style="cursor:pointer;font-weight:600;">Ver diagnóstico técnico</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;padding:10px;background:#f6f7f8;border:1px solid #ddd;border-radius:8px;font-size:12px;">'+safe+'</pre></details>';
 }
-function siceAgenteRequest(path,options){
-  options=options||{};
-  return fetch(SICE_AGENT_URL+path,{method:options.method||"GET",headers:options.body?{"Content-Type":"application/json"}:{},body:options.body?JSON.stringify(options.body):undefined,cache:"no-store"})
-    .then(function(r){return r.json().catch(function(){return {ok:false,error:"El agente local devolvió una respuesta no válida."};}).then(function(d){if(!r.ok||!d.ok) throw new Error(d.error||("Error HTTP "+r.status));return d;});});
+function siceErrorHtml(resp){
+  var msg=String(resp&&resp.error||resp&&resp.message||"No fue posible completar la consulta SICE-TAC.");
+  return '<div class="callout danger">'+escHtml(msg)+'. El viaje no se modificó.</div>'+siceDiagnosticoHtml(resp&&resp.diagnostico);
 }
-function siceErrorAgenteHtml(e){
-  var msg=String(e&&e.message||e||"Error desconocido");
-  if(/Failed to fetch|NetworkError|fetch/i.test(msg)) msg="No se pudo conectar con el agente local. Verifica que esté iniciado en este computador (http://127.0.0.1:3217).";
-  return '<div class="callout danger">'+escHtml(msg)+'. El viaje no se afectó y no se guardó ningún costo.</div>';
+function siceClaveConsulta(cod,tr,mes,par){
+  return [cod,tr.origen,tr.destino,tr.via,mes,par.configuracion,par.condicion,par.carroceria,par.carga,par.horasCargue,par.horasDescargue].join("|");
 }
 function siceConsultarViaje(v,forzar){
   var box=document.getElementById("siceResultado"), r=rutaByCodigo(v.rutaCodigo), q=siceParams(v.rutaCodigo)||SICE_DEF, tr=r?siceTrayecto(r.nombre,q):{};
   if(!r||!tr.origen||!tr.destino){ box.innerHTML='<div class="callout warn">No pude leer origen y destino del nombre de la ruta. Configura los municipios en Configuración → Parámetros SICE-TAC.</div>'; return; }
-  var mes=String(v.fecha).slice(0,7).replace("-",""), clave=[v.rutaCodigo,tr.origen,tr.destino,tr.via,mes].join("|");
-  var cache=siceLeer(SICE_CACHE_LS);
+  var mes=String(v.fecha).slice(0,7).replace("-",""), par=Object.assign({periodo:String(v.fecha).replace(/-/g,""),origen:tr.origen,destino:tr.destino,via:tr.via,rutaCodigo:v.rutaCodigo},SICE_FIJOS);
+  var clave=siceClaveConsulta(v.rutaCodigo,tr,mes,par), cache=siceLeer(SICE_CACHE_LS);
   if(cache[clave]&&!forzar){ siceMostrar(r,v,cache[clave]); return; }
-  if(SICE_PENDING&&SICE_PENDING.jobId){ box.innerHTML='<div class="callout warn">Ya existe una consulta SICE-TAC en curso. Finalízala o cancélala antes de iniciar otra.</div>'; return; }
-  box.innerHTML='<div class="callout info">Conectando con el navegador local y abriendo el portal oficial SICE-TAC…</div>';
-  var par=Object.assign({periodo:String(v.fecha).replace(/-/g,""),origen:tr.origen,destino:tr.destino,via:tr.via},SICE_FIJOS);
-  siceAgenteRequest("/api/sice/start",{method:"POST",body:par}).then(function(resp){
-    SICE_PENDING={rutaCodigo:v.rutaCodigo,fecha:v.fecha,cantidad:v.cantidad,par:par,clave:clave,jobId:resp.jobId,creado:Date.now()};
-    siceVigilarAgente();
-  }).catch(function(e){ box.innerHTML=siceErrorAgenteHtml(e)+'<div class="hint">Inicia el agente local SICE-TAC y vuelve a consultar.</div>'; });
-}
-function siceVigilarAgente(){
-  var p=SICE_PENDING; if(!p||!p.jobId) return;
-  siceAgenteRequest("/api/sice/status/"+encodeURIComponent(p.jobId)).then(function(resp){
-    var j=resp.job, box=document.getElementById("siceResultado");
-    if(j.state==="waiting_validation"){
-      siceMostrarValidacion(j.question||"El portal solicita una validación humana."); return;
+  if(SICE_PENDING){ box.innerHTML='<div class="callout warn">Ya existe una consulta SICE-TAC pendiente de validación. Finalízala antes de iniciar otra.</div>'; return; }
+  par.claveConsulta=clave;
+  par.forzar=forzar?"true":"false";
+  box.innerHTML='<div class="callout info">Consultando el portal oficial SICE-TAC desde el servidor central…</div>';
+  jsonpAppsScript(Object.assign({action:"sicetac_consultar",__timeoutMs:90000},par)).then(function(resp){
+    if(!resp||!resp.ok) { box.innerHTML=siceErrorHtml(resp); return; }
+    if(resp.datos&&resp.datos.requiereValidacionUsuario){
+      SICE_PENDING={rutaCodigo:v.rutaCodigo,fecha:v.fecha,cantidad:v.cantidad,par:par,clave:clave,challengeId:resp.datos.challengeId};
+      siceMostrarValidacion(resp.datos.pregunta||"El portal solicita una validación humana."); return;
     }
-    if(j.state==="completed"){
-      var r=rutaByCodigo(p.rutaCodigo), v={rutaCodigo:p.rutaCodigo,fecha:p.fecha,cantidad:p.cantidad};
-      SICE_PENDING=null; siceProcesarResultadoSice(r,v,p.par,p.clave,j.result); return;
-    }
-    if(j.state==="error"||j.state==="cancelled"){
-      SICE_PENDING=null; box.innerHTML=siceErrorAgenteHtml(j.error||j.message||"Consulta cancelada")+siceDiagnosticoHtml(j); return;
-    }
-    box.innerHTML='<div class="callout info">'+escHtml(j.message||"Consultando el portal oficial SICE-TAC…")+'<br><small>El navegador local está procesando los datos del viaje.</small></div>';
-    setTimeout(siceVigilarAgente,1100);
-  }).catch(function(e){ var box=document.getElementById("siceResultado"); SICE_PENDING=null; box.innerHTML=siceErrorAgenteHtml(e); });
+    siceProcesarResultadoSice(r,v,par,clave,resp.datos,resp.diagnostico);
+  }).catch(function(e){ box.innerHTML=siceErrorHtml({error:e.message}); });
 }
 function siceMostrarValidacion(pregunta){
   var box=document.getElementById("siceResultado");
-  box.innerHTML='<div class="callout warn"><b>Verificación solicitada por el Ministerio</b><br>'+escHtml(pregunta)+'<br><small>Esta pregunta fue leída del portal oficial. Responde aquí; el agente ingresará tu respuesta en el formulario del Ministerio y continuará con el cálculo.</small>'+
+  box.innerHTML='<div class="callout warn"><b>Verificación solicitada por el Ministerio</b><br>'+escHtml(pregunta)+'<br><small>Responde manualmente la pregunta que muestra el portal. El sistema no la resuelve automáticamente.</small>'+
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;">'+
     '<input id="siceRespuestaValidacion" type="number" inputmode="numeric" step="1" placeholder="Escribe tu respuesta" style="max-width:180px;">'+
     '<button type="button" class="btn primary" onclick="siceEnviarValidacion()">Enviar respuesta y calcular</button>'+
@@ -4305,22 +4292,34 @@ function siceMostrarValidacion(pregunta){
   var input=document.getElementById("siceRespuestaValidacion"); if(input) input.focus();
 }
 function siceCancelarValidacion(){
-  var p=SICE_PENDING; SICE_PENDING=null;
-  if(p&&p.jobId) siceAgenteRequest("/api/sice/cancel",{method:"POST",body:{jobId:p.jobId}}).catch(function(){});
-  var box=document.getElementById("siceResultado"); if(box) box.innerHTML='<div class="callout info">Consulta SICE-TAC cancelada. No se guardó ningún costo.</div>';
+  SICE_PENDING=null;
+  var box=document.getElementById("siceResultado"); if(box) box.innerHTML='<div class="callout info">Consulta cancelada en el TMS. La sesión temporal del portal expirará automáticamente; no se guardó ningún costo.</div>';
 }
 function siceEnviarValidacion(){
   var p=SICE_PENDING, input=document.getElementById("siceRespuestaValidacion"), respuesta=input?String(input.value||"").trim():"";
-  if(!p||!p.jobId){alert("La consulta ya no está disponible. Inicia nuevamente.");return;}
+  if(!p||!p.challengeId){alert("La consulta ya no está disponible. Inicia nuevamente.");return;}
   if(!/^-?\d{1,6}$/.test(respuesta)){alert("Escribe la respuesta numérica que muestra el Ministerio.");if(input)input.focus();return;}
-  var box=document.getElementById("siceResultado"); box.innerHTML='<div class="callout info">Enviando tu respuesta al formulario oficial y solicitando el cálculo…</div>';
-  siceAgenteRequest("/api/sice/answer",{method:"POST",body:{jobId:p.jobId,answer:respuesta}}).then(function(){ siceVigilarAgente(); }).catch(function(e){ SICE_PENDING=null; box.innerHTML=siceErrorAgenteHtml(e); });
+  var box=document.getElementById("siceResultado"); box.innerHTML='<div class="callout info">Enviando tu respuesta manual al portal y solicitando el cálculo…</div>';
+  var args=Object.assign({},p.par,{action:"sicetac_validar",challengeId:p.challengeId,validacion:respuesta,__timeoutMs:90000});
+  jsonpAppsScript(args).then(function(resp){
+    if(!resp||!resp.ok){ SICE_PENDING=null; box.innerHTML=siceErrorHtml(resp); return; }
+    var r=rutaByCodigo(p.rutaCodigo), v={rutaCodigo:p.rutaCodigo,fecha:p.fecha,cantidad:p.cantidad};
+    SICE_PENDING=null; siceProcesarResultadoSice(r,v,p.par,p.clave,resp.datos,resp.diagnostico);
+  }).catch(function(e){ SICE_PENDING=null; box.innerHTML=siceErrorHtml({error:e.message}); });
 }
-function siceProcesarResultadoSice(r,v,par,clave,d){
-  if(!d||d.costoTotal==null){ throw new Error("SICE-TAC no devolvió un Costo Total del Viaje verificable. No se guardó el resultado."); }
-  d.fechaConsulta=nowDateStr()+" "+nowTimeStr();
+function siceProcesarResultadoSice(r,v,par,clave,d,diag){
+  if(!d||d.costoTotal==null){ document.getElementById("siceResultado").innerHTML=siceErrorHtml({error:"SICE-TAC no devolvió un Costo Total del Viaje verificable. No se guardó el resultado.",diagnostico:diag}); return; }
+  d.fechaConsulta=d.fechaConsulta||nowDateStr()+" "+nowTimeStr();
   d.parametros=Object.assign({},par);
-  var cache=siceLeer(SICE_CACHE_LS); cache[clave]=d; siceGuardar(SICE_CACHE_LS,cache); siceMostrar(r,v,d);
+  var cache=siceLeer(SICE_CACHE_LS); cache[clave]=d; siceGuardar(SICE_CACHE_LS,cache);
+  siceMostrar(r,v,d);
+  if(d.persistencia&&!d.persistencia.guardado){
+    var box=document.getElementById("siceResultado");
+    box.innerHTML+='<div class="callout warn">El cálculo se recibió, pero Google Sheets no confirmó el guardado: '+escHtml(d.persistencia.error||"Error de persistencia")+'. Consulta nuevamente o revisa la conexión.</div>';
+  } else if(d.persistencia&&d.persistencia.guardado){
+    var box2=document.getElementById("siceResultado");
+    box2.innerHTML+='<div class="hint">Guardado en Google Sheets · '+escHtml(d.persistencia.hoja||"SICETAC_Consultas")+' · '+escHtml(d.persistencia.id||"")+'</div>';
+  }
 }
 function siceMostrar(r,v,d){
   var n=Number(v.cantidad)||1, tot=Number(d.costoTotal)||0;
