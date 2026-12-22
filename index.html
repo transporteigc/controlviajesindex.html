@@ -4284,7 +4284,7 @@ function siceConsultarViaje(v,forzar){
 }
 function siceMostrarValidacion(pregunta){
   var box=document.getElementById("siceResultado");
-  box.innerHTML='<div class="callout warn"><b>Verificación solicitada por el Ministerio</b><br>'+escHtml(pregunta)+'<br><small>Responde manualmente la pregunta que muestra el portal. El sistema no la resuelve automáticamente.</small>'+
+  box.innerHTML='<div class="callout warn"><b>Verificación solicitada por el Ministerio</b><br><b style="font-size:18px;">'+escHtml(pregunta)+'</b><br><small>Esta pregunta pertenece a la sesión SICE-TAC abierta por este TMS. Si abres el enlace oficial en otra pestaña, el portal puede mostrarte un ejercicio diferente. Responde la pregunta que aparece aquí. El sistema no la resuelve automáticamente.</small>'+
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;">'+
     '<input id="siceRespuestaValidacion" type="number" inputmode="numeric" step="1" placeholder="Escribe tu respuesta" style="max-width:180px;">'+
     '<button type="button" class="btn primary" onclick="siceEnviarValidacion()">Enviar respuesta y calcular</button>'+
